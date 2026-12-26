@@ -1,0 +1,190 @@
+/* Servidor multijugador de Bloquelandia (Isla libre)
+ * - Sirve el juego (index.html) y un WebSocket en /ws
+ * - Salas con código y contraseña opcional; hasta 8 jugadores por sala
+ * - Reenvía posiciones, chat y cambios de bloques; guarda los cambios de la sala para quien entra tarde
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+const crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+
+const PORT = process.env.PORT || 3000;
+const MAX_PLAYERS = 8;
+const MAX_ROOMS = 200;
+const MAX_EDITS = 60000;
+const FILE = path.join(__dirname, 'index.html');
+
+let html = null, htmlGz = null;
+function loadHtml() {
+  html = fs.readFileSync(FILE);
+  htmlGz = zlib.gzipSync(html, { level: 9 });
+}
+loadHtml();
+
+const server = http.createServer((req, res) => {
+  const url = (req.url || '/').split('?')[0];
+  if (url === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('ok');
+    return;
+  }
+  if (url === '/' || url === '/index.html') {
+    const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+    const head = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' };
+    if (gz) head['Content-Encoding'] = 'gzip';
+    res.writeHead(200, head);
+    res.end(gz ? htmlGz : html);
+    return;
+  }
+  res.writeHead(404, { 'Content-Type': 'text/plain' });
+  res.end('No encontrado');
+});
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+
+/** rooms: code -> { code, seed, salt, pwHash, players: Map(id -> player), edits: Map, nextId, killTimer } */
+const rooms = new Map();
+
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32);
+const cleanRoom = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+const cleanName = (s) => String(s || 'Jugador').replace(/[\u0000-\u001f<>&]/g, '').trim().slice(0, 16) || 'Jugador';
+const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+
+function send(ws, obj) {
+  if (ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+function broadcast(room, obj, exceptId) {
+  const data = JSON.stringify(obj);
+  for (const p of room.players.values()) {
+    if (p.id !== exceptId && p.ws.readyState === 1) p.ws.send(data);
+  }
+}
+
+function scheduleKill(room) {
+  clearTimeout(room.killTimer);
+  if (room.players.size === 0) {
+    room.killTimer = setTimeout(() => {
+      if (room.players.size === 0) rooms.delete(room.code);
+    }, 10 * 60 * 1000);
+  }
+}
+
+wss.on('connection', (ws) => {
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  let me = null, room = null;
+  let bucket = 80, last = Date.now();
+
+  ws.on('message', (raw) => {
+    const now = Date.now();
+    bucket = Math.min(80, bucket + (now - last) / 12);
+    last = now;
+    if (--bucket < 0) return; // límite de mensajes por segundo
+    let m;
+    try { m = JSON.parse(raw.toString()); } catch (e) { return; }
+    if (!m || typeof m.t !== 'string') return;
+
+    if (!me) {
+      if (m.t !== 'join') return;
+      const code = cleanRoom(m.room);
+      if (code.length < 3) return send(ws, { t: 'err', m: 'El código de sala necesita al menos 3 letras o números' });
+      const pw = String(m.pw || '').slice(0, 24);
+      let r = rooms.get(code);
+      if (m.create) {
+        if (r) return send(ws, { t: 'err', m: 'Esa sala ya existe: elige otro código o pulsa «Unirme»' });
+        if (rooms.size >= MAX_ROOMS) return send(ws, { t: 'err', m: 'El servidor está lleno, inténtalo más tarde' });
+        const salt = crypto.randomBytes(16);
+        r = {
+          code,
+          seed: Math.floor(Math.random() * 2147483000) + 1,
+          salt,
+          pwHash: pw ? hashPw(pw, salt) : null,
+          players: new Map(),
+          edits: new Map(),
+          nextId: 1,
+          killTimer: null,
+        };
+        rooms.set(code, r);
+      } else {
+        if (!r) return send(ws, { t: 'err', m: 'Esa sala no existe. Pide el código a quien la creó o crea una nueva' });
+        if (r.pwHash) {
+          const ok = pw && crypto.timingSafeEqual(hashPw(pw, r.salt), r.pwHash);
+          if (!ok) return send(ws, { t: 'err', m: 'Contraseña incorrecta' });
+        }
+      }
+      if (r.players.size >= MAX_PLAYERS) return send(ws, { t: 'err', m: 'La sala está llena (máximo ' + MAX_PLAYERS + ')' });
+      clearTimeout(r.killTimer);
+      room = r;
+      me = {
+        id: r.nextId++,
+        ws,
+        name: cleanName(m.name),
+        col: Math.max(0, Math.min(0xffffff, m.col | 0)) || 0x1e88e5,
+      };
+      const others = [...r.players.values()].map((p) => ({ id: p.id, name: p.name, col: p.col }));
+      const edits = [];
+      for (const [k, v] of r.edits) {
+        const [x, y, z] = k.split(',').map(Number);
+        edits.push([x, y, z, v]);
+      }
+      r.players.set(me.id, me);
+      send(ws, { t: 'welcome', id: me.id, room: r.code, seed: r.seed, players: others, edits });
+      broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col } }, me.id);
+      return;
+    }
+
+    if (m.t === 'st') {
+      const out = {
+        t: 'st', id: me.id,
+        x: num(m.x, -1e5, 1e5), y: num(m.y, -100, 500), z: num(m.z, -1e5, 1e5),
+        f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
+        g: m.g | 0, a: m.a ? 1 : 0, s: m.s ? 1 : 0, c: 0,
+      };
+      const c = m.c;
+      if (c && typeof c === 'object') {
+        out.c = {
+          n: String(c.n || 'sedán').slice(0, 20), k: num(c.k, 0, 0xffffff),
+          L: num(c.L, 1, 20, 4), W: num(c.W, 1, 6, 2),
+          x: num(c.x, -1e5, 1e5), z: num(c.z, -1e5, 1e5), h: num(c.h, -20, 20), y: num(c.y, -100, 500, 12),
+        };
+      }
+      if (Array.isArray(m.e)) {
+        const list = [];
+        for (const e of m.e.slice(0, 60)) {
+          if (!Array.isArray(e) || e.length < 4) continue;
+          const x = e[0] | 0, y = e[1] | 0, z = e[2] | 0, v = e[3] | 0;
+          if (x < 0 || y < 0 || z < 0 || x > 4000 || z > 4000 || y > 200 || v < 0 || v > 400) continue;
+          list.push([x, y, z, v]);
+          if (room.edits.size < MAX_EDITS || room.edits.has(x + ',' + y + ',' + z)) room.edits.set(x + ',' + y + ',' + z, v);
+        }
+        if (list.length) out.e = list;
+      }
+      broadcast(room, out, me.id);
+    } else if (m.t === 'chat') {
+      const text = String(m.m || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120);
+      if (text) broadcast(room, { t: 'chat', id: me.id, name: me.name, m: text });
+    }
+  });
+
+  ws.on('close', () => {
+    if (me && room) {
+      room.players.delete(me.id);
+      broadcast(room, { t: 'leave', id: me.id });
+      scheduleKill(room);
+    }
+  });
+  ws.on('error', () => {});
+});
+
+// mantiene vivas las conexiones (Render cierra las que pasan un rato sin tráfico)
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    try { ws.ping(); } catch (e) {}
+  }
+}, 25000);
+
+server.listen(PORT, () => console.log('Bloquelandia multijugador escuchando en el puerto ' + PORT));
