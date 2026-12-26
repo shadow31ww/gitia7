@@ -104,6 +104,8 @@ wss.on('connection', (ws) => {
           players: new Map(),
           edits: new Map(),
           nextId: 1,
+          ownerId: 0,
+          tod: null,
           killTimer: null,
         };
         rooms.set(code, r);
@@ -129,8 +131,9 @@ wss.on('connection', (ws) => {
         const [x, y, z] = k.split(',').map(Number);
         edits.push([x, y, z, v]);
       }
+      if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
-      send(ws, { t: 'welcome', id: me.id, room: r.code, seed: r.seed, players: others, edits });
+      send(ws, { t: 'welcome', id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod });
       broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col } }, me.id);
       return;
     }
@@ -140,13 +143,13 @@ wss.on('connection', (ws) => {
         t: 'st', id: me.id,
         x: num(m.x, -1e5, 1e5), y: num(m.y, -100, 500), z: num(m.z, -1e5, 1e5),
         f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
-        g: m.g | 0, a: m.a ? 1 : 0, s: m.s ? 1 : 0, c: 0,
+        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, c: 0,
       };
       const c = m.c;
       if (c && typeof c === 'object') {
         out.c = {
           n: String(c.n || 'sedán').slice(0, 20), k: num(c.k, 0, 0xffffff),
-          L: num(c.L, 1, 20, 4), W: num(c.W, 1, 6, 2),
+          L: num(c.L, 1, 20, 4), W: num(c.W, 1, 6, 2), p: c.p ? 1 : 0,
           x: num(c.x, -1e5, 1e5), z: num(c.z, -1e5, 1e5), h: num(c.h, -20, 20), y: num(c.y, -100, 500, 12),
         };
       }
@@ -162,6 +165,27 @@ wss.on('connection', (ws) => {
         if (list.length) out.e = list;
       }
       broadcast(room, out, me.id);
+    } else if (m.t === 'ev') {
+      const v3 = (a) => (Array.isArray(a) && a.length === 3 ? a.map((n) => num(n, -1e5, 1e5)) : null);
+      const k = m.k;
+      let out = null;
+      if (k === 'sh') {
+        const a = v3(m.a), b = v3(m.b);
+        if (a && b) out = { t: 'ev', id: me.id, k, g: m.g | 0, a, b };
+      } else if (k === 'rk') {
+        const o = v3(m.o), d = v3(m.d);
+        if (o && d) out = { t: 'ev', id: me.id, k, o, d: d.map((n) => num(n, -1.01, 1.01)) };
+      } else if (k === 'dn') {
+        if (me.id !== room.ownerId) return; // solo el creador cambia el día y la noche
+        room.tod = m.v ? 'd' : 'n';
+        out = { t: 'ev', id: me.id, k, v: m.v ? 1 : 0 };
+      } else if (k === 'wh') {
+        out = { t: 'ev', id: me.id, k, x: num(m.x, -1e5, 1e5), z: num(m.z, -1e5, 1e5), a: num(m.a, -20, 20), c: (m.c | 0) % 6, w: num(m.w, 0, 5) };
+      } else if (k === 'bm') {
+        const p = v3(m.p);
+        if (p) out = { t: 'ev', id: me.id, k, p };
+      }
+      if (out) broadcast(room, out, me.id);
     } else if (m.t === 'chat') {
       const text = String(m.m || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120);
       if (text) broadcast(room, { t: 'chat', id: me.id, name: me.name, m: text });
@@ -172,6 +196,10 @@ wss.on('connection', (ws) => {
     if (me && room) {
       room.players.delete(me.id);
       broadcast(room, { t: 'leave', id: me.id });
+      if (room.ownerId === me.id && room.players.size) {
+        room.ownerId = Math.min(...room.players.keys());
+        broadcast(room, { t: 'owner', id: room.ownerId });
+      }
       scheduleKill(room);
     }
   });
