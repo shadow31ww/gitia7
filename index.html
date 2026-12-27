@@ -3683,8 +3683,10 @@ function keepStep(dt){dayT=(dayT+dt/CYC)%1;stepDrops(dt);treeTick(dt);cropTick(d
 function frame(now){
  let dt=Math.min(.05,(now-last)/1000);last=now;if(window.gtaSlow)dt*=window.gtaSlow;
  fpsN++;if(now-fpsT>500){if(ST.fps)$('fps').textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS';fpsN=0;fpsT=now}
- if(started&&!panelOpen&&!sleeping&&$('start').hidden&&$('wo').hidden){step(dt);if(INTRO.on)introPin()}else if(started&&panelOpen&&!sleeping&&!dead&&window.bbKeep&&window.bbKeep()&&$('start').hidden&&$('wo').hidden)keepStep(dt)
- if(started&&$('start').hidden){furnTick(dt);campTick(dt)}
+ /* multijugador: si pausas (menú), el mundo y el tiempo siguen corriendo */
+ const mpP=!!(started&&!sleeping&&!dead&&!panelOpen&&!$('start').hidden&&$('wo').hidden&&window.bbMpOn&&window.bbMpOn());
+ if(started&&!panelOpen&&!sleeping&&$('start').hidden&&$('wo').hidden){step(dt);if(INTRO.on)introPin()}else if(mpP||(started&&panelOpen&&!sleeping&&!dead&&window.bbKeep&&window.bbKeep()&&$('start').hidden&&$('wo').hidden))keepStep(dt)
+ if(started&&($('start').hidden||mpP)){furnTick(dt);campTick(dt)}
  const th=dayT<DF?dayT/DF*Math.PI:Math.PI+(dayT-DF)/(1-DF)*Math.PI,e=Math.sin(th),
   k=Math.max(0,Math.min(1,(e+.2)*1.7));
  scene.background.copy(nightC).lerp(dayC,k).lerp(dawnC,Math.max(0,1-Math.abs(e)/.3)*.5);
@@ -3693,7 +3695,7 @@ function frame(now){
  if($('clk').textContent!==lab)$('clk').textContent=lab;
  $('vitals').hidden=!(started&&!dead&&gameMode==='survival'&&$('start').hidden);
  updChunks();pump(INTRO.on?14:started?3:8);eyeH+=((sneak?1.32:1.62)-eyeH)*Math.min(1,dt*14);cam.position.set(pl.x,pl.y+eyeH,pl.z);cam.rotation.set(pl.pitch,pl.yaw,hurtStep(dt));if(window.gtaStep)gtaStep(dt);if(INTRO.on)introCam(dt);idleStep(dt);updSky(th,e,k);
- townStep();WIND.value=performance.now()/1000;{const go=started&&(!panelOpen||(window.bbKeep&&window.bbKeep()))&&!sleeping&&$('start').hidden&&$('wo').hidden,ndt=go?dt:0;leafStep(ndt);breezeStep(ndt,k);waterStep(ndt,e,k);fluidStep(ndt);lavaTex(ndt);sparkStep(ndt);fireflyStep(ndt,k);burnStep(ndt);animateFire(dt)}try{fxRefl()}catch(err){waterU.uPR.value=0;ren.clippingPlanes=[];console.error('reflejo',err)}
+ townStep();WIND.value=performance.now()/1000;{const go=mpP||(started&&(!panelOpen||(window.bbKeep&&window.bbKeep()))&&!sleeping&&$('start').hidden&&$('wo').hidden),ndt=go?dt:0;leafStep(ndt);breezeStep(ndt,k);waterStep(ndt,e,k);fluidStep(ndt);lavaTex(ndt);sparkStep(ndt);fireflyStep(ndt,k);burnStep(ndt);animateFire(dt)}try{fxRefl()}catch(err){waterU.uPR.value=0;ren.clippingPlanes=[];console.error('reflejo',err)}
  if(rt&&(ST.cin||ST.gold||FXON())){const pp=ST.cin||ST.gold;if(ST.gold){goldU(e);qq.material=gm}else if(ST.cin){cinU(e);qq.material=qm}
   ren.setRenderTarget(rt);ren.render(scene,cam);
   if(FXON()){let src=rt;if(pp&&postRT){ren.setRenderTarget(postRT);ren.render(qs,qc);src=postRT}fxRun(src)}
@@ -4154,7 +4156,7 @@ function carStep(dt){
   if(c.ring)rtPlace(c);else placeCar(c);c.g.visible=Math.hypot(c.x-pl.x,c.z-pl.z)<110;
   if(!near)return;
   const rx=pl.x-c.x,rz=pl.z-c.z,al=rx*c.dx+rz*c.dz,la=rx*c.dz-rz*c.dx,ol=c.L/2+.3-Math.abs(al),os=c.Wd/2+.3-Math.abs(la);
-  if(ol<=0||os<=0)return;
+  if(ol<=0||os<=0||window.bbGhost)return;
   if(c.commit&&al>0&&c.v>2){runOver(c);return}
   /* el auto es sólido: te empuja hacia fuera */
   if(fly>0)return;
@@ -9824,6 +9826,22 @@ function step(dt){
 const g0=window.gtaStep;let err=false;
 window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('baile',e);if(!err){err=true;toast('⚠️ Error en el baile: '+(e&&e.message||e))}try{stop(false)}catch(x){}}return r};
 })();
+/* ===================== Pausa en multijugador: el mundo sigue y quedas como fantasma ===================== */
+(()=>{
+const G={on:false,h:20,heat:0,bn:null};
+const mkBn=()=>{if(G.bn)return;G.bn=document.createElement('div');G.bn.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:999;pointer-events:none;padding:8px 16px;border-radius:14px;background:rgba(10,16,28,.88);border:2px solid #81d4fa;color:#fff;font:800 clamp(13px,2vw,18px) system-ui;text-align:center;display:none;box-shadow:0 0 18px #81d4fa88';G.bn.innerHTML='⏸ EN PAUSA · modo fantasma<div style="font-size:.7em;font-weight:600;opacity:.85">El tiempo sigue corriendo. No recibes daño ni choques.</div>';document.body.append(G.bn)};
+const want=()=>!!(started&&!dead&&window.bbMpOn&&window.bbMpOn()&&!document.getElementById('start').hidden&&document.getElementById('wo').hidden);
+window.bbPaused=()=>G.on;
+function step(){
+ const w=want();
+ if(w&&!G.on){G.on=true;window.bbGhost=true;G.h=health;G.heat=cpHeat;mkBn();G.bn.style.display='block'}
+ else if(!w&&G.on){G.on=false;window.bbGhost=false;if(G.bn)G.bn.style.display='none';if(G.heat>cpHeat)cpHeat=G.heat;damageCooldown=Math.max(damageCooldown,1.5)}
+ if(!G.on)return;
+ damageCooldown=Math.max(damageCooldown,2);if(health<G.h)health=G.h;else G.h=health;
+ KO.t=0;if(cpHeat>0){G.heat=Math.max(G.heat,cpHeat);cpHeat=0}cpHide=0}
+const g0=window.gtaStep;
+window.gtaStep=dt=>{const r=g0(dt);try{step()}catch(e){console.error('pausa mp',e)}return r};
+})();
 /* ===================== Ñ: alternar entre día y noche (modo libre; en multijugador solo el creador de la sala) ===================== */
 (()=>{
 let tgt=null;
@@ -10024,8 +10042,13 @@ function addRemote(p){if(!p||p.id===MP.id||MP.rem.has(p.id))return;MP.rem.set(p.
 function dropCar(r){if(r.cp){const j=CARS.indexOf(r.cp);if(j>=0)CARS.splice(j,1);scene.remove(r.cp.g);r.cp=null;r.ck=''}}
 function dropVis(r){if(r.o){const j=SHP.indexOf(r.o);if(j>=0)delSheep(j);r.o=null;r.gm=null;r.gi=-1}dropCar(r)}
 function delRemote(id){const r=MP.rem.get(id);if(!r)return;dropVis(r);MP.rem.delete(id);drawHud()}
-function updRemote(m){const r=MP.rem.get(m.id);if(!r)return;r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tf=m.f;r.sp=m.sp||0;r.g=m.g|0;r.a=m.a|0;r.s=m.s|0;r.c=m.c||0;r.dn=m.dn?1:0;if(!r.seen){r.seen=true;r.sx=m.x;r.sy=m.y;r.sz=m.z;r.sf=m.f}
+function updRemote(m){const r=MP.rem.get(m.id);if(!r)return;r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tf=m.f;r.sp=m.sp||0;r.g=m.g|0;r.a=m.a|0;r.s=m.s|0;r.c=m.c||0;r.dn=m.dn?1:0;r.ps=m.ps?1:0;if(!r.seen){r.seen=true;r.sx=m.x;r.sy=m.y;r.sz=m.z;r.sf=m.f}
  if(m.e)for(const e of m.e)MP.pend.push(e)}
+/* jugador en pausa: fantasma semitransparente con letrero */
+function remGhost(r,o){const on=r.ps?1:0;
+ if(on&&(!r.pl||r.pl.parent!==o.m.g)){if(!r.pl)r.pl=tagSprite('⏸ EN PAUSA');r.pl.position.y=2.95;o.m.g.add(r.pl)}
+ if(r.pl)r.pl.visible=!!on;
+ if(r.gv!==on||r.gvo!==o){r.gv=on;r.gvo=o;for(const e of (o.m.mats||[])){const mt=Array.isArray(e)?e[0]:e;if(!mt)continue;mt.transparent=!!on;mt.opacity=on?.42:1;mt.depthWrite=!on;mt.needsUpdate=true}}}
 function ensurePed(r){if(r.o&&SHP.includes(r.o)&&!r.o.die)return r.o;
  const L=newLook();L.shirt=r.col;L.pants=0x37474f;L.hair=0x2a1a0e;L.short=false;L.style=r.id%4;
  const o=addPed(r.sx,r.sy,r.sz,L);o.remote=1;o.mis=1;o.story=1;o.brave=false;o.hp=99999;o.m.g.add(tagSprite(r.name));r.o=o;return o}
@@ -10052,7 +10075,7 @@ function drawRemote(r,dt){
  const cc=r.c;
  if(cc)ensureCarProxy(r,cc);else dropCar(r);
  if(cc&&!cc.p){if(r.o)r.o.m.g.visible=false;if(r.o){r.o.x=r.sx;r.o.z=r.sz;r.o.y=r.sy}return}
- const o=ensurePed(r);o.m.g.visible=true;
+ const o=ensurePed(r);o.m.g.visible=true;remGhost(r,o);
  o.x=r.sx;o.y=r.sy;o.z=r.sz;o.mis=1;o.flee=0;o.angry=0;o.down=0;o.goto=null;o.kx=o.kz=0;o.hp=99999;o.die=0;o.tumble=false;o.spin=0;o.a=o.va=r.sf+Math.PI;
  const m=o.m;r.ph+=r.sp*dt*2.4;const s=Math.sin(r.ph)*Math.min(1,r.sp/4)*.8,cr=r.s?1:0;
  m.g.position.set(r.sx,r.sy-cr*.3,r.sz);m.g.rotation.order='YXZ';m.g.rotation.set(0,r.sf+Math.PI,0);
@@ -10078,9 +10101,10 @@ function mpEvent(m){
 function send(o){if(MP.ws&&MP.ws.readyState===1)MP.ws.send(JSON.stringify(o))}
 function sendState(){
  const mc=car||CARS.find(q=>q.gift&&!q.remote&&!q.broken&&!q.boom),c=mc&&mc.g?{n:(mc.g.userData.name||'sedán'),k:mc.g.userData.col||0xcccccc,L:mc.L,W:mc.Wd,x:+mc.x.toFixed(2),z:+mc.z.toFixed(2),h:+Math.atan2(mc.dx,mc.dz).toFixed(3),y:+(mc.cy||12).toFixed(2),p:car?0:1}:0;
- const o={t:'st',x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),f:+face.toFixed(3),sp:+Math.hypot(pl.vx,pl.vz).toFixed(2),g:gun|0,a:aim?1:0,s:sneak?1:0,c,dn:(window.bbDanceOn&&window.bbDanceOn())?1:0};
+ const o={t:'st',x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),f:+face.toFixed(3),sp:+Math.hypot(pl.vx,pl.vz).toFixed(2),g:gun|0,a:aim?1:0,s:sneak?1:0,c,dn:(window.bbDanceOn&&window.bbDanceOn())?1:0,ps:(window.bbPaused&&window.bbPaused())?1:0};
  if(MP.eq.length)o.e=MP.eq.splice(0,60);send(o)}
 window.bbMpWith=()=>MP.on&&MP.entered&&MP.rem.size>0;
+window.bbMpOn=()=>!!(MP.on&&MP.entered);
 function startWorld(seed){
  const w={id:'mp'+Date.now().toString(36),name:'Isla Ciudad · Multijugador',seed,sz:2400,sd:1000,gv:1,city:1,mode:'creative',mp:1,c:Date.now(),p:0};
  WL.push(w);saveList();MP.world=w.id;selW=w.id;ov.style.display='none';try{audio()}catch(e){}try{openWM()}catch(e){}enterWorld(w.id)}
