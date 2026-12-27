@@ -179,6 +179,9 @@ wss.on('connection', (ws) => {
         if (me.id !== room.ownerId) return; // solo el creador cambia el día y la noche
         room.tod = m.v ? 'd' : 'n';
         out = { t: 'ev', id: me.id, k, v: m.v ? 1 : 0 };
+      } else if (k === 'fe' || k === 'fa') {
+        if (me.id !== room.ownerId) return;
+        out = { t: 'ev', id: me.id, k, d: (m.d | 0) };
       } else if (k === 'wh') {
         out = { t: 'ev', id: me.id, k, x: num(m.x, -1e5, 1e5), z: num(m.z, -1e5, 1e5), a: num(m.a, -20, 20), c: (m.c | 0) % 6, w: num(m.w, 0, 5) };
       } else if (k === 'bm') {
