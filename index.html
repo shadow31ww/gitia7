@@ -6266,6 +6266,59 @@ function clApplyLook(data){
 }
 clApplyLook(clData.equipped);
 window.bbWard={get:()=>clData,set:d=>{clData=d;clDraft={...clData.equipped};try{clApplyLook(clData.equipped)}catch(e){}}};
+function clPaintR(R,kind,item){
+ R.body.traverse(o=>{
+  const w=o.userData.bbWear;if(!w||w.kind!==kind)return;
+  if(clUnder(o,R.head))return;
+  if(kind==='shoe'&&!R.legs.some(l=>clUnder(o,l)))return;
+  const update=(m,front)=>{const typ=front&&w.front?w.front.kind:w.kind,ww=front&&w.front?w.w:Math.max(w.w,w.d),opt=kind==='shirt'?(item.pattern??w.o):(front&&w.front?w.front.o:w.o);m.map=ptex(typ,item.c,ww,w.h,opt);m.needsUpdate=true};
+  if(Array.isArray(o.material))o.material.forEach((m,i)=>update(m,i===4&&!!w.front));else update(o.material,false);
+ });
+}
+function clHatR(R,item){
+  const G=new THREE.Group();G.userData.clHat=1;R.head.add(G);
+ const shape=item.shape||'none';if(shape==='none')return;
+ const mk=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:c}));m.position.set(x,y,z);G.add(m)};
+ const dk=c=>(((c>>16&255)*.68|0)<<16)|(((c>>8&255)*.68|0)<<8)|((c&255)*.68|0),c=item.c;
+ /* el frente de la cabeza es +z */
+ if(shape==='cap'){mk(.66,.07,.72,c,0,.54,0);mk(.5,.23,.5,c,0,.68,.02);mk(.52,.055,.3,c,0,.57,.42)}
+ else if(shape==='wide'){mk(.92,.08,.92,c,0,.55,0);mk(.48,.27,.48,c,0,.72,0)}
+ else if(shape==='beanie'){mk(.54,.27,.54,c,0,.67,0);mk(.56,.07,.56,c,0,.56,0);mk(.08,.08,.08,0xf1e7d0,0,.84,0)}
+ else if(shape==='visor'){mk(.56,.1,.56,c,0,.5,0);mk(.5,.05,.34,c,0,.5,.42)}
+ else if(shape==='cowboy'){mk(1.02,.06,.94,c,0,.53,0);mk(.52,.3,.52,c,0,.71,0);mk(.54,.07,.54,dk(c),0,.6,0);mk(.14,.1,.94,c,-.5,.58,0);mk(.14,.1,.94,c,.5,.58,0)}
+ else if(shape==='beret'){mk(.68,.1,.68,c,-.02,.57,0);mk(.5,.08,.5,c,-.05,.65,0);mk(.06,.07,.06,dk(c),-.05,.72,0)}
+ else if(shape==='bucket'){mk(.58,.24,.58,c,0,.62,0);mk(.88,.05,.88,c,0,.5,0);mk(.6,.05,.6,dk(c),0,.55,0)}
+ else if(shape==='fedora'){mk(.86,.05,.86,c,0,.53,0);mk(.5,.28,.5,c,0,.7,0);mk(.52,.07,.52,0x1b1b1b,0,.6,0);mk(.5,.03,.18,dk(c),0,.85,0)}
+ else if(shape==='crown'){mk(.54,.14,.54,c,0,.57,0);for(const sx of [-.2,.2])for(const sz of [-.2,.2])mk(.1,.2,.1,c,sx,.74,sz);mk(.1,.26,.1,c,0,.77,.2);mk(.1,.26,.1,c,0,.77,-.2);mk(.07,.07,.02,0xe0453a,0,.58,.28);mk(.07,.07,.02,0x2f7de0,-.18,.58,.28);mk(.07,.07,.02,0x3fae55,.18,.58,.28)}
+}
+window.bbMakeRig=lk=>{
+ lk=lk||{};
+const man2=new THREE.Group(),body2=new THREE.Group(),mats2=[];body2.rotation.y=Math.PI;man2.add(body2);
+const grp2=(to,x,y)=>{const p=new THREE.Group();p.position.set(x,y,0);to.add(p);return p},PB2=(g,w,h,d,c,x,y,z,k='skin',o=0,f)=>{const m=pbox(g,w,h,d,c,x,y,z,mats2,k,o,f),base=m.material,clone=q=>{const v=q.clone();mats2.push([v,new THREE.Color(0xffffff),v.map]);return v};m.material=Array.isArray(base)?base.map(clone):clone(base);m.userData.bbWear={kind:k,w,h,d,o,front:f?{kind:f[0],o:f[1]}:null};return m};
+const knees2=[],elbows2=[];
+const legs2=[-.125,.125].map(x=>{const h=grp2(body2,x,.75);PB2(h,.24,.39,.24,PAN,0,-.18,0,'pants');const k=grp2(h,0,-.375);knees2.push(k);PB2(k,.232,.29,.232,PAN,0,-.14,0,'pants');PB2(k,.25,.1,.3,0x2b2b2b,0,-.325,.025,'shoe');return h});
+PB2(body2,.5,.72,.26,JAC,0,1.11,0,'shirt',1,['front',1]);PB2(body2,.52,.08,.28,0x2b2b2b,0,.79,0,'shoe');PB2(body2,.4,.48,.14,0x6b5434,0,1.14,-.2,'pants');
+const arms2=[-.37,.37].map(x=>{const h=grp2(body2,x,1.45);PB2(h,.235,.39,.235,JAC,0,-.18,0,'shirt',1);const e=grp2(h,0,-.36);elbows2.push(e);PB2(e,.212,.3,.212,JAC,0,-.14,0,'shirt',1);PB2(e,.215,.1,.215,0x2b2b2b,0,-.33,0,'shoe');return h});
+const head2=grp2(body2,0,1.47);blinkInit(head2,PB2(head2,.5,.5,.5,SKIN,0,.25,0,'skin',0,['face',0x2f8f4a]),SKIN,0x2f8f4a);
+
+ const H=(w,h,d,x,y,z,col=(lk.c|0),k='hair')=>{PB2(head2,w,h,d,col,x,y,z,k).userData.hr=1},s=lk.h|0,b=lk.b|0;
+  if(s===1){H(.53,.06,.53,0,.52,0);H(.53,.2,.04,0,.4,-.26)}
+  if(s===2){H(.53,.1,.53,0,.49,0);H(.53,.34,.06,0,.34,-.25);H(.53,.07,.06,0,.46,.255)}
+  if(s===3)H(.11,.22,.46,0,.6,0);
+  if(s===4){H(.7,.32,.66,0,.56,-.02);H(.66,.3,.1,0,.3,-.26)}
+  if(s===5){H(.53,.1,.53,0,.49,0);H(.53,.55,.1,0,.1,-.23);H(.07,.52,.3,-.265,.2,-.1);H(.07,.52,.3,.265,.2,-.1)}
+  if(s===6){H(.53,.1,.53,0,.49,0);H(.53,.2,.3,0,.6,.1);H(.53,.3,.06,0,.34,-.25)}
+  if(s===7){H(.53,.34,.06,0,.34,-.25);H(.54,.14,.54,0,.52,0,0xa8322c,'shirt');H(.4,.05,.2,0,.46,.35,0xa8322c,'shirt');H(.54,.06,.54,0,.44,0,0x222222,'shoe')}
+  if(b===1||b===2)H(.3,.05,.05,0,.16,.26);
+  if(b===2)H(.12,.16,.05,0,.04,.26);
+  if(b>=3){const g=b===3;H(.52,g?.2:.34,g?.04:.08,0,g?.1:.06,g?.26:.27);for(const q of[-1,1])H(.05,g?.26:.34,.24,q*.265,.15,.1)}
+ const R={body:body2,head:head2,legs:legs2};
+ const cs=clCatalog;
+ if((lk.h|0)===7)for(const o of [...head2.children])if(o.userData.hr&&o.userData.bbWear&&(o.userData.bbWear.kind==='shirt'||o.userData.bbWear.kind==='shoe'))head2.remove(o);
+ clPaintR(R,'shirt',cs.shirt[lk.s|0]||cs.shirt[0]);clPaintR(R,'pants',cs.pants[lk.p|0]||cs.pants[0]);clPaintR(R,'shoe',cs.shoes[lk.z|0]||cs.shoes[0]);clHatR(R,cs.hat[lk.t|0]||cs.hat[0]);
+ return {man:man2,body:body2,mats:mats2,legs:legs2,knees:knees2,arms:arms2,elbows:elbows2,head:head2}};
+window.bbMyLook=()=>{const e=clData.equipped;return {h:bbL.h|0,c:bbL.c|0,b:bbL.b|0,s:e.shirt|0,p:e.pants|0,z:e.shoes|0,t:e.hat|0}};
+
 const clStyle=document.createElement('style');clStyle.textContent=`.clw button{border:1px solid #ffffff35;border-radius:9px;background:#202a36;color:#fff;padding:7px 9px;font:600 13px system-ui}.clw button.on{background:#f2b84b;color:#17130a;border-color:#ffe09a}.clw button:disabled{opacity:.45}.clw .cltab{flex:1;min-width:0}.clw .clgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:5px}.clw .clitem{display:flex;align-items:center;gap:8px;text-align:left;width:100%;margin:0}.clw .clsw{width:22px;height:22px;border:1px solid #fff9;border-radius:6px;flex:none}.clw small{color:#bac6d5}.clw .clbuy{background:#1e713e;border-color:#6ad58c;color:#fff;font-weight:800}.clw .clall{background:#2a4f8f;border-color:#8fb4ff;color:#fff;font-weight:800}.clw .clout{background:#512c2c}.clhot{position:absolute;left:0;top:0;width:44px;height:44px;padding:0;border-radius:50%;border:2px solid #fff9;background:#0d1017dd;font-size:22px;line-height:1;pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);touch-action:none}.clhot.on{border-color:#f2b84b;background:#2a2312;box-shadow:0 0 0 4px #f2b84b55,0 0 18px #f2b84b}`;document.head.append(clStyle);
 const clOv=document.createElement('div'),clPanel=document.createElement('div');
 clOv.style.cssText='position:fixed;inset:0;z-index:34;display:none;align-items:flex-end;justify-content:center;background:linear-gradient(0deg,rgba(4,8,14,.55),transparent 70%);font:600 14px system-ui;color:#fff;touch-action:none';
