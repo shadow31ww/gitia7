@@ -9690,7 +9690,7 @@ let err=false;window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.e
 /* ===================== Rueda de emotes (B) y baile Gangnam Style ===================== */
 (()=>{
 const SONG='Just-Dance-4-Psy-Gangnam-Style-DLC.mp3',TB=.4545,OFF=.03,RAD=80;
-const D={on:false,t0:0,au:null,auErr:false,list:[],armed:false,h0:20,gl:null,beams:[],rings:[],notes:[],lastBeat:-1,tScan:0,hint:null,flash:null,rg:null};
+const D={rv:0,ra:null,dur:0,on:false,t0:0,au:null,auErr:false,list:[],armed:false,h0:20,gl:null,beams:[],rings:[],notes:[],lastBeat:-1,tScan:0,hint:null,flash:null,rg:null};
 const cl=(v,a,b)=>Math.max(a,Math.min(b,v)),SEQ=['horse','horse','horse','horse','lasso','lasso','cross','point','horse','horse','horse','horse','lasso','crossjump','hips','jumpup'];
 const EMO=[{e:'🕺',n:'Gangnam Style',ok:true},{e:'🔒',n:'Próximamente'},{e:'🔒',n:'Próximamente'},{e:'🔒',n:'Próximamente'},{e:'🔒',n:'Próximamente'},{e:'🔒',n:'Próximamente'},{e:'🔒',n:'Próximamente'},{e:'🔒',n:'Próximamente'}];
 /* ---------- rueda ---------- */
@@ -9712,8 +9712,24 @@ addEventListener('pointermove',e=>{if(!open||e.pointerType!=='mouse')return;e.st
 /* ---------- música y reloj de compases ---------- */
 function audioStart(){
  try{const a=new Audio(SONG);a.preload='auto';a.volume=.85;a.loop=true;D.au=a;D.auErr=false;
+  a.addEventListener('loadedmetadata',()=>{if(a.duration>0&&isFinite(a.duration)){D.dur=a.duration;if(window.bbMpWith&&window.bbMpWith())try{a.currentTime=epos(a)}catch(e){}}});
   a.addEventListener('error',()=>{D.auErr=true;if(D.on)toast('🎵 No encuentro '+SONG+' junto al HTML: bailas sin música')});
   const p=a.play();if(p&&p.catch)p.catch(()=>{D.auErr=true})}catch(e){D.auErr=true}}
+const epos=a=>{const du=a.duration;return du>0&&isFinite(du)?(Date.now()/1000)%du:0};
+function sharedBeat(){const t=Date.now()/1000;return ((D.dur>0?t%D.dur:t)-OFF)/TB}
+/* ---------- multijugador: música y baile de otros jugadores cercanos ---------- */
+window.bbDanceRemote=(r,m)=>{r.wasDn=1;const b=sharedBeat(),bn=pose(m,b,Math.floor(b),false);m.g.position.y=r.sy+bn;
+ const d=Math.hypot(r.sx-pl.x,r.sz-pl.z);D.rv=Math.max(D.rv,Math.pow(Math.max(0,1-d/70),1.4))};
+function remAudio(dt){
+ const v=D.rv;D.rv=0;let a=D.ra;
+ if(v>.02&&!D.on){
+  if(!a){a=D.ra=new Audio(SONG);a.loop=true;a.preload='auto';a.volume=0;
+   a.addEventListener('loadedmetadata',()=>{if(a.duration>0&&isFinite(a.duration)){D.dur=a.duration;try{a.currentTime=epos(a)}catch(e){}}});a.addEventListener('error',()=>{D.raErr=true})}
+  if(D.raErr)return;
+  if(a.paused){try{a.currentTime=epos(a)}catch(e){}const p=a.play();if(p&&p.catch)p.catch(()=>{})}
+  const tg=v*.85;a.volume=cl(a.volume+cl(tg-a.volume,-dt*1.5,dt*1.5),0,1);
+  D.rs=(D.rs||0)-dt;if(D.rs<=0&&a.readyState>1&&a.duration>0){D.rs=3;const du=a.duration;let df=a.currentTime-epos(a);df=((df+du*1.5)%du)-du/2;if(Math.abs(df)>.35)try{a.currentTime=epos(a)}catch(e){}}
+ }else if(a&&!a.paused){a.volume=Math.max(0,a.volume-dt*2);if(a.volume<=.01)a.pause()}}
 function audioStop(){const a=D.au;if(!a)return;D.au=null;let v=a.volume;const iv=setInterval(()=>{v-=.12;if(v<=0){clearInterval(iv);try{a.pause()}catch(e){}}else try{a.volume=v}catch(e){}},50)}
 function beatNow(){let t;const a=D.au;if(a&&!a.paused&&a.readyState>2&&!D.auErr)t=a.currentTime;else t=(performance.now()-D.t0)/1000;return (t-OFF)/TB}
 /* ---------- pose del baile ---------- */
@@ -9783,6 +9799,7 @@ window.bbDanceOn=()=>D.on;
 window.bbDanceStop=()=>stop(false);
 /* ---------- bucle ---------- */
 function step(dt){
+ remAudio(dt);
  if(open&&!canOpen())closeWheel(false);
  if(!D.on)return;
  const sh=keys.ShiftLeft||keys.ShiftRight;
@@ -10007,7 +10024,7 @@ function addRemote(p){if(!p||p.id===MP.id||MP.rem.has(p.id))return;MP.rem.set(p.
 function dropCar(r){if(r.cp){const j=CARS.indexOf(r.cp);if(j>=0)CARS.splice(j,1);scene.remove(r.cp.g);r.cp=null;r.ck=''}}
 function dropVis(r){if(r.o){const j=SHP.indexOf(r.o);if(j>=0)delSheep(j);r.o=null;r.gm=null;r.gi=-1}dropCar(r)}
 function delRemote(id){const r=MP.rem.get(id);if(!r)return;dropVis(r);MP.rem.delete(id);drawHud()}
-function updRemote(m){const r=MP.rem.get(m.id);if(!r)return;r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tf=m.f;r.sp=m.sp||0;r.g=m.g|0;r.a=m.a|0;r.s=m.s|0;r.c=m.c||0;if(!r.seen){r.seen=true;r.sx=m.x;r.sy=m.y;r.sz=m.z;r.sf=m.f}
+function updRemote(m){const r=MP.rem.get(m.id);if(!r)return;r.tx=m.x;r.ty=m.y;r.tz=m.z;r.tf=m.f;r.sp=m.sp||0;r.g=m.g|0;r.a=m.a|0;r.s=m.s|0;r.c=m.c||0;r.dn=m.dn?1:0;if(!r.seen){r.seen=true;r.sx=m.x;r.sy=m.y;r.sz=m.z;r.sf=m.f}
  if(m.e)for(const e of m.e)MP.pend.push(e)}
 function ensurePed(r){if(r.o&&SHP.includes(r.o)&&!r.o.die)return r.o;
  const L=newLook();L.shirt=r.col;L.pants=0x37474f;L.hair=0x2a1a0e;L.short=false;L.style=r.id%4;
@@ -10044,7 +10061,8 @@ function drawRemote(r,dt){
  r.kick=Math.max(0,r.kick-dt);
  if(r.g){const up=r.a?-1.5:-.6;m.arms[1].rotation.x=up+r.kick*2.2;m.elbows[1].rotation.x=-.1;
   if(r.g===5){m.arms[0].rotation.x=r.a?-1.4:-.5;m.elbows[0].rotation.x=-.2}else{m.arms[0].rotation.x=r.a?-1.3:-s*.5;m.elbows[0].rotation.x=-.15}}
- else{m.arms[1].rotation.x=s;m.arms[0].rotation.x=-s;m.elbows[0].rotation.x=m.elbows[1].rotation.x=-.15}}
+ else{m.arms[1].rotation.x=s;m.arms[0].rotation.x=-s;m.elbows[0].rotation.x=m.elbows[1].rotation.x=-.15}
+ if(r.dn&&window.bbDanceRemote)window.bbDanceRemote(r,m);else if(r.wasDn){r.wasDn=0;m.head.rotation.set(0,0,0);m.g.rotation.x=m.g.rotation.z=0}}
 function mpScare(x,z,R){for(const o of SHP){if(!o.ped||o.remote||o.die||o.mis||o.cop)continue;const dx=o.x-x,dz=o.z-z;if(dx*dx+dz*dz>R*R)continue;o.flee=Math.max(o.flee,6);o.angry=0;o.goto=null;o.a=Math.atan2(dx,dz)}}
 function mpEvent(m){
  if(m.k==='fe'||m.k==='fa'){if(window.bbEvNet)window.bbEvNet(m.k,m);return}
@@ -10060,8 +10078,9 @@ function mpEvent(m){
 function send(o){if(MP.ws&&MP.ws.readyState===1)MP.ws.send(JSON.stringify(o))}
 function sendState(){
  const mc=car||CARS.find(q=>q.gift&&!q.remote&&!q.broken&&!q.boom),c=mc&&mc.g?{n:(mc.g.userData.name||'sedán'),k:mc.g.userData.col||0xcccccc,L:mc.L,W:mc.Wd,x:+mc.x.toFixed(2),z:+mc.z.toFixed(2),h:+Math.atan2(mc.dx,mc.dz).toFixed(3),y:+(mc.cy||12).toFixed(2),p:car?0:1}:0;
- const o={t:'st',x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),f:+face.toFixed(3),sp:+Math.hypot(pl.vx,pl.vz).toFixed(2),g:gun|0,a:aim?1:0,s:sneak?1:0,c};
+ const o={t:'st',x:+pl.x.toFixed(2),y:+pl.y.toFixed(2),z:+pl.z.toFixed(2),f:+face.toFixed(3),sp:+Math.hypot(pl.vx,pl.vz).toFixed(2),g:gun|0,a:aim?1:0,s:sneak?1:0,c,dn:(window.bbDanceOn&&window.bbDanceOn())?1:0};
  if(MP.eq.length)o.e=MP.eq.splice(0,60);send(o)}
+window.bbMpWith=()=>MP.on&&MP.entered&&MP.rem.size>0;
 function startWorld(seed){
  const w={id:'mp'+Date.now().toString(36),name:'Isla Ciudad · Multijugador',seed,sz:2400,sd:1000,gv:1,city:1,mode:'creative',mp:1,c:Date.now(),p:0};
  WL.push(w);saveList();MP.world=w.id;selW=w.id;ov.style.display='none';try{audio()}catch(e){}try{openWM()}catch(e){}enterWorld(w.id)}
