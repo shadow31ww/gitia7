@@ -38,6 +38,26 @@ const server = http.createServer((req, res) => {
     res.end(gz ? htmlGz : html);
     return;
   }
+  /* música del baile (y otros .mp3 junto al HTML), con soporte de rangos para que el navegador pueda reproducir y buscar */
+  if (/^\/[\w.\-]+\.mp3$/i.test(url)) {
+    const f = path.join(__dirname, url.slice(1));
+    fs.stat(f, (err, st) => {
+      if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('No encontrado'); return; }
+      const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+      let start = 0, end = st.size - 1, code = 200;
+      if (m && (m[1] || m[2])) {
+        if (m[1]) { start = parseInt(m[1], 10); if (m[2]) end = Math.min(end, parseInt(m[2], 10)); }
+        else { start = Math.max(0, st.size - parseInt(m[2], 10)); }
+        if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); res.end(); return; }
+        code = 206;
+      }
+      const head = { 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'public, max-age=86400' };
+      if (code === 206) head['Content-Range'] = 'bytes ' + start + '-' + end + '/' + st.size;
+      res.writeHead(code, head);
+      fs.createReadStream(f, { start, end }).pipe(res);
+    });
+    return;
+  }
   res.writeHead(404, { 'Content-Type': 'text/plain' });
   res.end('No encontrado');
 });
