@@ -9770,7 +9770,7 @@ function fxOff(){if(D.hint)D.hint.style.display='none';if(D.flash)D.flash.style.
 /* ---------- inicio y fin ---------- */
 function start(){
  if(!canOpen()||D.on)return;if(gun){gun=0;model()}
- D.on=true;D.t0=performance.now();D.armed=!(keys.ShiftLeft||keys.ShiftRight);D.h0=health;D.lastBeat=-1;D.said=false;
+ D.on=true;D.t0=performance.now();D.armed=!(keys.ShiftLeft||keys.ShiftRight);D.h0=health;D.heat=cpHeat;D.lastBeat=-1;D.said=false;
  audioStart();mkFx();if(D.rg)D.rg.position.y=pl.y;
  if(!D.gl2){const gl=new THREE.Mesh(BOXG,new THREE.MeshBasicMaterial({color:0x0b0b0b}));gl.scale.set(.5,.1,.04);gl.position.set(0,.3,.27);head.add(gl);D.gl2=gl}D.gl2.visible=true;
  scan();toast('🕺 ¡A bailar! Shift para cancelar')}
@@ -9789,6 +9789,8 @@ function step(dt){
  if(!sh)D.armed=true;
  if(!CITY||!started||dead||car||tug||panelOpen||gun||health<D.h0-.4||(D.armed&&sh)){stop(dead?false:(D.armed&&sh)?'🏃 ¡Saliste corriendo! Baile cancelado':'🕺 Baile cancelado');return}
  D.h0=Math.max(D.h0,health);
+ /* las estrellas no se pierden mientras bailas (el baile es para bromas) */
+ if(cpHeat<D.heat)cpHeat=D.heat;else D.heat=cpHeat;if(cpHeat>0)cpHide=0;
  const b=beatNow(),bi=Math.floor(b);
  D.tScan-=dt;if(D.tScan<=0){D.tScan=.5;scan()}
  const R=window.bbRig,bn=pose({arms,elbows,legs,knees,head,body:R&&R.body},b,bi,true);
@@ -9796,7 +9798,7 @@ function step(dt){
  /* gente y enemigos: misma coreografía, quietos en su sitio y mirando hacia donde miras */
  const mc=Math.max(.55,mat.color.r);
  for(let i=D.list.length-1;i>=0;i--){const q=D.list[i],o=q.o,m=o.m;if(!m||!m.g.parent||o.die){D.list.splice(i,1);continue}
-  const bb=pose(m,b,bi,false);m.g.position.set(q.x,q.y+bb,q.z);m.g.rotation.y=face;for(const [mt,c] of m.mats)mt.color.copy(c).multiplyScalar(mc)}
+  const bb=pose(m,b,bi,false);m.g.position.set(q.x,q.y+bb,q.z);m.g.rotation.y=face+Math.PI;for(const [mt,c] of m.mats)mt.color.copy(c).multiplyScalar(mc)}
  fxStep(dt,b,bi);
  /* cámara en tercera persona para ver el baile */
  const cp=Math.cos(pl.pitch),d=[-Math.sin(pl.yaw)*cp,Math.sin(pl.pitch),-Math.cos(pl.yaw)*cp];let p=[pl.x,pl.y+1.7,pl.z];
