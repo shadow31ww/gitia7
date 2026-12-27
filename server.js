@@ -163,7 +163,7 @@ wss.on('connection', (ws) => {
         t: 'st', id: me.id,
         x: num(m.x, -1e5, 1e5), y: num(m.y, -100, 500), z: num(m.z, -1e5, 1e5),
         f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
-        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, fl: (m.fl | 0) & 16383, dk: (m.dk | 0) & 15, rx: num(m.rx, -7, 7), rz: num(m.rz, -7, 7), c: 0,
+        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, fl: (m.fl | 0) & 32767, dk: (m.dk | 0) & 15, rx: num(m.rx, -7, 7), rz: num(m.rz, -7, 7), c: 0,
       };
       const c = m.c;
       if (c && typeof c === 'object') {
@@ -204,6 +204,15 @@ wss.on('connection', (ws) => {
         out = { t: 'ev', id: me.id, k, d: (m.d | 0) };
       } else if (k === 'wh') {
         out = { t: 'ev', id: me.id, k, x: num(m.x, -1e5, 1e5), z: num(m.z, -1e5, 1e5), a: num(m.a, -20, 20), c: (m.c | 0) % 6, w: num(m.w, 0, 5) };
+      } else if (k === 'c4t') {
+        const p = v3(m.p), v = v3(m.v);
+        if (p && v) out = { t: 'ev', id: me.id, k, p, v: v.map((n) => num(n, -60, 60)) };
+      } else if (k === 'c4x') {
+        if (Array.isArray(m.ps)) {
+          const ps = m.ps.slice(0, 90).map((n) => num(n, -1e5, 1e5));
+          while (ps.length % 3) ps.pop();
+          if (ps.length) out = { t: 'ev', id: me.id, k, ps };
+        }
       } else if (k === 'bt') {
         const p = v3(m.p), v = v3(m.v);
         if (p && v) out = { t: 'ev', id: me.id, k, p, v: v.map((n) => num(n, -60, 60)), f: m.f ? 1 : 0 };
