@@ -163,7 +163,7 @@ wss.on('connection', (ws) => {
         t: 'st', id: me.id,
         x: num(m.x, -1e5, 1e5), y: num(m.y, -100, 500), z: num(m.z, -1e5, 1e5),
         f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
-        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, c: 0,
+        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, c: 0,
       };
       const c = m.c;
       if (c && typeof c === 'object') {
