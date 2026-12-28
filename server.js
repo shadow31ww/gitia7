@@ -242,6 +242,23 @@ wss.on('connection', (ws) => {
       } else if (k === 'ht') {
         const p = v3(m.p);
         if (p && Array.isArray(m.d) && m.d.length === 2) out = { t: 'ev', id: me.id, k, to: m.to | 0, p, d: [num(m.d[0], -1.01, 1.01), num(m.d[1], -1.01, 1.01)], dm: num(m.dm, 0, 60, 4) };
+      } else if (k === 'gl') {
+        // bloqueo de la misión del regalo: solo un jugador a la vez
+        if (m.a) {
+          const cur = room.giftBy && room.players.has(room.giftBy) ? room.giftBy : 0;
+          if (!cur || cur === me.id) {
+            room.giftBy = me.id;
+            send(ws, { t: 'ev', id: me.id, k: 'gr', ok: 1 });
+          } else {
+            const o = room.players.get(cur);
+            send(ws, { t: 'ev', id: me.id, k: 'gr', ok: 0, n: String((o && o.name) || 'Otro jugador').slice(0, 20) });
+          }
+        } else if (room.giftBy === me.id) {
+          room.giftBy = 0;
+        }
+      } else if (k === 'gx') {
+        const p = v3(m.p);
+        if (p) out = { t: 'ev', id: me.id, k, p };
       } else if (k === 'bm') {
         const p = v3(m.p);
         if (p) out = { t: 'ev', id: me.id, k, p };
@@ -256,6 +273,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => {
     if (me && room) {
       room.players.delete(me.id);
+      if (room.giftBy === me.id) room.giftBy = 0;
       broadcast(room, { t: 'leave', id: me.id });
       if (room.ownerId === me.id && room.players.size) {
         room.ownerId = Math.min(...room.players.keys());
