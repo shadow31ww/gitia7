@@ -159,7 +159,7 @@ wss.on('connection', (ws) => {
       }
       if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
-      send(ws, { t: 'welcome', v: 4, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod });
+      send(ws, { t: 'welcome', v: 4, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
       broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col, lk: me.lk } }, me.id);
       return;
     }
@@ -181,6 +181,9 @@ wss.on('connection', (ws) => {
           L: num(c.L, 1, 20, 4), W: num(c.W, 1, 6, 2), p: c.p ? 1 : 0,
           x: num(c.x, -1e5, 1e5), z: num(c.z, -1e5, 1e5), h: num(c.h, -20, 20), y: num(c.y, -100, 500, 12),
         };
+      }
+      if (m.ph && typeof m.ph === 'object') {
+        out.ph = { x: num(m.ph.x, -1e5, 1e5), y: num(m.ph.y, -100, 500, 40), z: num(m.ph.z, -1e5, 1e5), h: num(m.ph.h, -20, 20) };
       }
       if (Array.isArray(m.pa)) {
         out.pa = m.pa.slice(0, 3).filter((a) => a && typeof a === 'object').map((a) => ({
@@ -215,6 +218,10 @@ wss.on('connection', (ws) => {
         if (me.id !== room.ownerId) return; // solo el creador cambia el día y la noche
         room.tod = m.v ? 'd' : 'n';
         out = { t: 'ev', id: me.id, k, v: m.v ? 1 : 0 };
+      } else if (k === 'ns') {
+        if (me.id !== room.ownerId) return; // solo el creador cambia las estrellas de la sala
+        room.ns = m.v ? 1 : 0;
+        out = { t: 'ev', id: me.id, k, v: room.ns };
       } else if (k === 'fe' || k === 'fa') {
         if (me.id !== room.ownerId) return;
         out = { t: 'ev', id: me.id, k, d: (m.d | 0) };
