@@ -6989,6 +6989,8 @@ const active=()=>MS.st==='go1'||MS.st==='go2';
 const mkBag=()=>{const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x0b0b0b}),b=new THREE.Mesh(new THREE.BoxGeometry(.24,.28,.14),m),h=new THREE.Mesh(new THREE.BoxGeometry(.12,.06,.03),new THREE.MeshLambertMaterial({color:0x2a2a2a}));h.position.y=.17;g.add(b,h);g.position.set(0,-.42,.1);return g};
 const bagP=mkBag();
 const hud=document.createElement('div');hud.style.cssText='position:fixed;right:14px;top:44px;z-index:21;display:none;max-width:60vw;padding:5px 10px;border-radius:10px;background:rgba(0,0,0,.62);border:1px solid #ffd23d;color:#fff;font:700 13px system-ui;text-align:right;pointer-events:none;text-shadow:0 1px 3px #000';document.body.append(hud);
+const warn=document.createElement('div');warn.style.cssText='position:fixed;left:50%;top:78px;transform:translateX(-50%);z-index:46;display:none;max-width:min(92vw,720px);padding:10px 18px;border-radius:12px;background:#b71c1c;border:2px solid #ff8a80;color:#fff;font:800 clamp(14px,2.2vw,20px)/1.3 system-ui;text-align:center;text-shadow:0 2px 4px #000;box-shadow:0 0 22px #ff1744aa;pointer-events:none';warn.textContent='🚨 No puedes entregar el pedido con más de 4 estrellas. Pierde las estrellas o muere para continuar la misión.';document.body.append(warn);
+const REPL=['Entiendo… qué lástima. Ya buscaré a alguien más para este trabajito.','Está bien, sin rencores. Mañana te escribo si surge algo.','Hmm… me dejas colgado, pero lo entiendo. Cuídate.'];
 const sub=document.createElement('div');sub.style.cssText='position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:44;width:min(92vw,980px);display:none;text-align:center;padding:14px 22px;border-radius:16px;background:rgba(0,0,0,.66);border:2px solid #fff3;color:#fff;font:800 clamp(22px,4.2vw,42px)/1.25 system-ui,sans-serif;text-shadow:0 2px 6px #000;pointer-events:auto;touch-action:none';document.body.append(sub);
 sub.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();dlgNext()});
 const talkBtn=btn('💬',320);talkBtn.onpointerdown=e=>{e.stopPropagation();if(MS.dlg)dlgNext();else if(MS.near)startTalk()};
@@ -7021,7 +7023,7 @@ function ui(){const ph=document.getElementById('bbPhone');if(!ph)return;
  if(dot)dot.style.display=(MS.unread||(window.bbEv&&window.bbEv.unread))?'block':'none'}
 const CH=[];
 const chatTitle=k=>k==='m'?'❓ Número desconocido':'🎉 Evento especial';
-const chatPrev=k=>k==='m'?(MS.st==='msg'?'Oye, soy yo. Tengo un trabajito para ti…':active()?(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓':'Ya tienes la bolsa. Llévala al cliente'):'Sin mensajes nuevos'):(window.bbEv?window.bbEv.prev():'');
+const chatPrev=k=>k==='m'?(MS.st==='msg'?'Oye, soy yo. Tengo un trabajito para ti…':active()?(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓':'Ya tienes la bolsa. Llévala al cliente'):(MS.log&&MS.log.length?MS.log[MS.log.length-1].t:'Sin mensajes nuevos')):(window.bbEv?window.bbEv.prev():'');
 const chatUnread=k=>k==='m'?!!MS.unread:!!(window.bbEv&&window.bbEv.unread);
 window.bbChatAdd=k=>{if(!CH.includes(k))CH.push(k);if(MS.msgOpen)draw()};
 window.bbMsgRedraw=()=>{if(MS.msgOpen)draw()};
@@ -7041,16 +7043,21 @@ function draw(){ui();if(!scr)return;
   if(k==='m'){
    if(MS.st==='msg'){h+=bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Es un camino largo, pero pagan <b>$200</b>. ¿Te animas?');
     foot='<button id="msOk" style="width:100%;padding:7px;border-radius:9px;border:0;background:#43a047;color:#fff;font:800 11px system-ui">✅ Aceptar (Enter)</button>'}
-   else if(active()){h+=bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Va, acepto.',1)+bub(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto. No le hagas nada.':'Ya tienes la bolsa. Llévala al cliente, sigue la ruta roja ❓.');foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}
+   else if(active()){h+=bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Va, acepto.',1)+bub(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto. No le hagas nada.':'Ya tienes la bolsa. Llévala al cliente, sigue la ruta roja ❓.');foot='<button id="msCancel" style="width:100%;padding:6px;border-radius:9px;border:0;background:#b71c1c;color:#fff;font:800 10px system-ui">🗑️ Cancelar misión (Borrar / Supr)</button><div style="text-align:center;opacity:.7;margin-top:3px">Esc: volver a los chats</div>'}
+   else if(MS.log&&MS.log.length){h+=MS.log.map(b=>bub(b.t,b.me)).join('');foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}
    else{h+='<div style="text-align:center;opacity:.7;margin-top:30px">Sin mensajes nuevos de este contacto.<br>Te escribirá de nuevo mañana.</div>';foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}}
   else{const V=window.bbEv?window.bbEv.view():null;if(V){h+=V.h;foot=V.foot||'<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}}}
  scr.innerHTML=h+'</div>'+foot;
- const ok=scr.querySelector('#msOk');if(ok)ok.onclick=accept;const eo=scr.querySelector('#evOk');if(eo)eo.onclick=()=>{window.bbEv.accept();draw()};
+ const ok=scr.querySelector('#msOk');if(ok)ok.onclick=accept;const cnl=scr.querySelector('#msCancel');if(cnl)cnl.onclick=cancelPhone;const eo=scr.querySelector('#evOk');if(eo)eo.onclick=()=>{window.bbEv.accept();draw()};
  scr.querySelectorAll('.chrow').forEach(r=>{r.onclick=()=>openChat(+r.dataset.n)})}
 function openApp(){if(!window.bbPhoneOn||!bbPhoneOn())return;ui();if(!scr)return;MS.msgOpen=true;MS.view=0;draw();scr.style.display='flex';ui()}
 function closeApp(){MS.msgOpen=false;MS.view=0;if(scr)scr.style.display='none'}
 window.bbMsgOpen=openApp;
-function deliver(){if(MS.st!=='idle')return;if(!CH.includes('m'))CH.push('m');MS.st='msg';MS.unread=true;ting();toast('💬 Nuevo mensaje · abre el teléfono (P) y pulsa 3');ui();if(MS.msgOpen)draw()}
+function cancelPhone(){if(!active()){toast('No tienes una misión activa de este contacto');return}
+ fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;MS.near=null;MS.hold=false;warn.style.display='none';MS.st='idle';
+ MS.log=[{t:'No puedo continuar con la misión.',me:1}];ting();if(MS.msgOpen)draw();
+ setTimeout(()=>{if(!MS.log)return;MS.log.push({t:REPL[Math.random()*REPL.length|0]});ting();if(MS.msgOpen)draw();toast('💬 Tu contacto te respondió')},1600)}
+function deliver(){if(MS.st!=='idle')return;MS.log=null;if(!CH.includes('m'))CH.push('m');MS.st='msg';MS.unread=true;ting();toast('💬 Nuevo mensaje · abre el teléfono (P) y pulsa 3');ui();if(MS.msgOpen)draw()}
 
 /* ---------- aceptar: buscar los dos puntos y trazar la ruta ---------- */
 function accept(){if(MS.st!=='msg')return;
@@ -7070,6 +7077,7 @@ function release(n){if(!n)return;n.mis=0;try{n.m.elbows[1].remove(n.bag||bagP)}c
 function npcBag(n,on_){if(!n)return;if(!n.bag){n.bag=mkBag()}try{if(on_)n.m.elbows[1].add(n.bag);else n.m.elbows[1].remove(n.bag)}catch(e){}}
 function setBag(on_){MS.bagOn=on_;try{if(on_)elbows[1].add(bagP);else elbows[1].remove(bagP)}catch(e){}}
 function reset(msg){
+ MS.hold=false;try{warn.style.display='none'}catch(e){}
  fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);
  if(qs)qs.visible=false;MS.st='idle';MS.near=null;if(msg)toast(msg)}
 function fail(msg){reset(msg)}
@@ -7139,6 +7147,7 @@ addEventListener('keydown',e=>{if(e.repeat)return;
   if((e.code==='Digit3'||e.code==='Numpad3')&&!MS.msgOpen){e.preventDefault();e.stopImmediatePropagation();openApp();return}
   if(MS.msgOpen&&(e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();e.stopImmediatePropagation();
    if(!MS.view)openChat(1);else{const k=CH[MS.view-1];if(k==='e'){if(window.bbEv)window.bbEv.accept();draw()}else accept()}return}
+  if(MS.msgOpen&&MS.view&&CH[MS.view-1]==='m'&&(e.code==='Backspace'||e.code==='Delete')){e.preventDefault();e.stopImmediatePropagation();cancelPhone();return}
   if(MS.msgOpen&&e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(MS.view){MS.view=0;draw()}else closeApp();return}
   if(MS.msgOpen){const m=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);if(m){e.preventDefault();e.stopImmediatePropagation();if(!openChat(+m[1])&&m[1]==='3')closeApp();return}}}
  if(e.code==='KeyE'&&MS.near&&!MS.dlg&&on()&&!car){e.preventDefault();e.stopImmediatePropagation();startTalk()}
@@ -7146,13 +7155,17 @@ addEventListener('keydown',e=>{if(e.repeat)return;
 
 /* ---------- bucle ---------- */
 function step(dt){
- if(!inCity()){if(MS.st!=='idle')reset();MS.last=dayT;MS.t=0;if(MS.msgOpen)closeApp();talkBtn.style.display='none';hud.style.display='none';return}
+ if(!inCity()){const away=!(CITY&&started)||!!(window.bbStoryOn&&window.bbStoryOn());if(away){if(MS.st!=='idle')reset();MS.last=dayT;MS.t=0;MS.hold=false;warn.style.display='none'}if(MS.msgOpen&&away)closeApp();talkBtn.style.display='none';hud.style.display='none';return}
  fxStep(dt);ui();if(MS.msgOpen&&!(window.bbPhoneOn&&bbPhoneOn()))closeApp();
  armedCheck(dt);
  if(!MS.first){MS.t+=dt;if(MS.t>10){MS.first=true;deliver()}}
  if(dayT<MS.last-.5){MS.day++;MS.first=true;deliver()}MS.last=dayT;
- if(active()&&dead){fail('💀 Moriste: misión cancelada');return}
+ if(active()&&dead){hud.style.display='none';talkBtn.style.display='none';if(qs)qs.visible=false;MS.near=null;return}
  if(MS.dlg){MS.dlg.t+=dt;if(MS.dlg.t>MS.dlg.dur)dlgNext()}
+ {const hs=active()&&cpStars()>=5;
+  if(hs&&!MS.hold){MS.hold=true;if(window.bbMapRoute)bbMapRoute(null);warn.style.display='block';toast('🚨 Misión en pausa: demasiadas estrellas')}
+  else if(!hs&&MS.hold){MS.hold=false;warn.style.display='none';if(active()){if(window.bbMapRoute)bbMapRoute(MS.st==='go1'?MS.qA:MS.qB);toast('✅ Misión reactivada: continúa la entrega')}}
+  if(MS.hold){if(qs)qs.visible=false;MS.near=null;talkBtn.style.display='none';hud.style.display='block';const t='<span style="color:#ff5252">🚨 Misión en pausa: más de 4 estrellas</span>';if(hud._h!==t){hud._h=t;hud.innerHTML=t}return}}
  if(!active()){talkBtn.style.display=MS.dlg&&touch?'block':'none';hud.style.display='none';if(qs)qs.visible=false;MS.near=null;return}
  const go1=MS.st==='go1',sp=go1?MS.A:MS.B,key=go1?'n1':'n2',n=ensure(sp,key,go1);
  if(n&&n.die&&!MS.dlg){fail('❌ Mataste al '+(go1?'sospechoso':'cliente')+': misión cancelada');return}
@@ -10379,9 +10392,10 @@ function mpEvent(m){
  if((m.k==='c4t'||m.k==='c4x')&&window.bbC4Net){bbC4Net(m);return}
  if(m.k==='bt'&&Array.isArray(m.p)&&Array.isArray(m.v)){const bm=bzBottle(!m.f);bm.scale.setScalar(2.2);bm.position.set(m.p[0],m.p[1],m.p[2]);scene.add(bm);bzPr.push({m:bm,v:new THREE.Vector3(m.v[0],m.v[1],m.v[2]),t:5,full:!!m.f,rem:1});return}
  if(m.k==='ht'&&Array.isArray(m.p)&&Array.isArray(m.d)){const pp={x:m.p[0],y:m.p[1],z:m.p[2]},dd={x:m.d[0],y:0,z:m.d[1]};
-  if(m.to===MP.id){if(window.bbHitMeAt)bbHitMeAt(pp,dd,m.dm||4);pvHit(m.dm||4,pp,m.id)}else{const q=MP.rem.get(m.to);if(q&&q.o&&window.bbHitReact)bbHitReact(q.o,pp,dd,m.dm||4)}return}const V=a=>new THREE.Vector3(a[0],a[1],a[2]);
+  if(m.to===MP.id){try{if(window.bbHitMeAt)bbHitMeAt(pp,dd,m.dm||4)}catch(e){console.error(e)}pvHit(m.dm||4,pp,m.id)}else{const q=MP.rem.get(m.to);if(q&&q.o&&window.bbHitReact)bbHitReact(q.o,pp,dd,m.dm||4)}return}const V=a=>new THREE.Vector3(a[0],a[1],a[2]);
  if(m.k==='sh'&&Array.isArray(m.a)&&Array.isArray(m.b)){
   const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(m.a),V(m.b)]),new THREE.LineBasicMaterial({color:0xfff0a0,transparent:true,opacity:.85}));scene.add(ln);FX.push({m:ln,t:.07});
+  {const a_=V(m.a),b_=V(m.b),len=a_.distanceTo(b_);if(len>.3){const tm=new THREE.Mesh(GEO,TRM);tm.position.copy(a_).lerp(b_,.5);tm.lookAt(b_);tm.scale.set(.1,.1,len);scene.add(tm);FX.push({m:tm,t:.18});const fl=new THREE.Mesh(GEO,TRM);fl.position.copy(a_);fl.scale.set(.5,.5,.5);scene.add(fl);FX.push({m:fl,t:.08})}}
   r.kick=.12;const d=Math.hypot(m.a[0]-pl.x,m.a[2]-pl.z);noise(Math.max(.04,.5*(1-d/90)),.16,m.g===3?1800:3200);mpScare(m.a[0],m.a[2],24)}
  else if(m.k==='rk'&&Array.isArray(m.o)&&Array.isArray(m.d)){window.bbRocket(V(m.o),V(m.d),true);r.kick=.2;mpScare(m.o[0],m.o[2],40)}
  else if(m.k==='bm'&&Array.isArray(m.p)){try{if(window.bbRkVis)bbRkVis(m.p[0],m.p[1],m.p[2],true)}catch(e){}const d=Math.hypot(m.p[0]-pl.x,m.p[2]-pl.z);noise(Math.max(.05,1-d/120),1,200);mpScare(m.p[0],m.p[2],40)}}
@@ -10446,14 +10460,16 @@ function mpShot(g){if(!MP.entered||!g)return;const d=new THREE.Vector3();cam.get
  let ex=fx,ey=fy,ez=fz;for(let s=0;s<120;s++){const nx=ex+d.x*.5,ny=ey+d.y*.5,nz=ez+d.z*.5;if(get(Math.floor(nx),Math.floor(ny),Math.floor(nz)))break;ex=nx;ey=ny;ez=nz}
  send({t:'ev',k:'sh',g,a:[f(fx),f(fy),f(fz)],b:[f(ex),f(ey),f(ez)]})}
 /* ===== vida en multijugador: los mismos corazones del juego; los disparos de otros jugadores hacen daño ===== */
-const PV={grace:0,regen:0,was:false,init:false};
+const TRM=new THREE.MeshBasicMaterial({color:0xffd24a,transparent:true,opacity:.95,depthWrite:false,fog:false});
+const PV={lh:-1,grace:0,regen:0,was:false,init:false};
 function pvDamage(n,why,byName){
  if(!MP.entered||dead||window.bbGhost||PV.grace>0||n<=0)return;
- health=Math.max(0,health-n);PV.regen=10;hurtFx(Math.min(8,n));updateVitals();
+ health=Math.max(0,health-n);PV.regen=10;hurtFx(Math.min(8,n));updateVitals();toast('💥 -'+(n/2)+' ❤'+(byName?' · '+byName:'')+' · te quedan '+(health/2)+' ❤');
  if(health<=0){const msg=byName?'☠ fue abatido por '+byName:'☠ murió por '+(why||'daño');try{send({t:'chat',m:msg})}catch(e){}die('jugador')}}
 function pvHit(dm,p,sid){const r=MP.rem.get(sid);pvDamage(Math.max(1,Math.round(dm)),'disparo',r?r.name:'otro jugador')}
 window.bbMpDmg=(n,from,why)=>pvDamage(n,why||'daño',null);
 function pvStep(dt){
+ if(MP.entered&&health!==PV.lh){PV.lh=health;try{updateVitals()}catch(e){}}
  if(MP.entered&&!PV.init){PV.init=true;health=Math.max(1,Math.min(20,health||20));try{updateVitals()}catch(e){}}
  if(!MP.entered)PV.init=false;
  if(dead){PV.was=true}else if(PV.was){PV.was=false;PV.grace=3;PV.regen=0}
