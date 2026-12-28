@@ -70,6 +70,11 @@ const rooms = new Map();
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32);
 const cleanRoom = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 const cleanName = (s) => String(s || 'Jugador').replace(/[\u0000-\u001f<>&]/g, '').trim().slice(0, 16) || 'Jugador';
+const cleanLook = (k) => {
+  if (!k || typeof k !== 'object') return null;
+  const i = (v, lo, hi) => Math.max(lo, Math.min(hi, v | 0));
+  return { h: i(k.h, 0, 7), c: i(k.c, 0, 0xffffff), b: i(k.b, 0, 4), s: i(k.s, 0, 99), p: i(k.p, 0, 99), z: i(k.z, 0, 99), t: i(k.t, 0, 99) };
+};
 const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
 
 function send(ws, obj) {
@@ -144,8 +149,9 @@ wss.on('connection', (ws) => {
         ws,
         name: cleanName(m.name),
         col: Math.max(0, Math.min(0xffffff, m.col | 0)) || 0x1e88e5,
+        lk: cleanLook(m.lk),
       };
-      const others = [...r.players.values()].map((p) => ({ id: p.id, name: p.name, col: p.col }));
+      const others = [...r.players.values()].map((p) => ({ id: p.id, name: p.name, col: p.col, lk: p.lk }));
       const edits = [];
       for (const [k, v] of r.edits) {
         const [x, y, z] = k.split(',').map(Number);
@@ -154,16 +160,19 @@ wss.on('connection', (ws) => {
       if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
       send(ws, { t: 'welcome', id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod });
-      broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col } }, me.id);
+      broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col, lk: me.lk } }, me.id);
       return;
     }
 
-    if (m.t === 'st') {
+    if (m.t === 'lk') {
+      me.lk = cleanLook(m.lk);
+      broadcast(room, { t: 'lk', id: me.id, lk: me.lk }, me.id);
+    } else if (m.t === 'st') {
       const out = {
         t: 'st', id: me.id,
         x: num(m.x, -1e5, 1e5), y: num(m.y, -100, 500), z: num(m.z, -1e5, 1e5),
         f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
-        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, fl: (m.fl | 0) & 65535, dk: (m.dk | 0) & 15, rx: num(m.rx, -7, 7), rz: num(m.rz, -7, 7), c: 0,
+        g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, fl: (m.fl | 0) & 65535, dk: (m.dk | 0) & 15, rx: num(m.rx, -7, 7), rz: num(m.rz, -7, 7), bd: Math.max(0, Math.min(65535, m.bd | 0)), c: 0,
       };
       const c = m.c;
       if (c && typeof c === 'object') {
@@ -172,6 +181,13 @@ wss.on('connection', (ws) => {
           L: num(c.L, 1, 20, 4), W: num(c.W, 1, 6, 2), p: c.p ? 1 : 0,
           x: num(c.x, -1e5, 1e5), z: num(c.z, -1e5, 1e5), h: num(c.h, -20, 20), y: num(c.y, -100, 500, 12),
         };
+      }
+      if (Array.isArray(m.pa)) {
+        out.pa = m.pa.slice(0, 3).filter((a) => a && typeof a === 'object').map((a) => ({
+          n: String(a.n || 'avioneta').slice(0, 20), k: num(a.k, 0, 0xffffff),
+          L: num(a.L, 1, 20, 4), W: num(a.W, 1, 6, 2),
+          x: num(a.x, -1e5, 1e5), z: num(a.z, -1e5, 1e5), h: num(a.h, -20, 20), y: num(a.y, -100, 500, 12),
+        }));
       }
       if (Array.isArray(m.e)) {
         const list = [];
