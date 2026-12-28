@@ -250,9 +250,9 @@ wss.on('connection', (ws) => {
           if (p && Array.isArray(m.d) && m.d.length === 2) out = { t: 'ev', id: me.id, k, v: 1, p, d: [num(m.d[0], -1.01, 1.01), num(m.d[1], -1.01, 1.01)] };
         }
       } else if (k === 'gl') {
-        // bloqueo de misiones especiales (g = regalo, s = crucero): solo un jugador a la vez por tipo
-        const key = m.m === 's' ? 's' : 'g';
-        room.locks = room.locks || { g: 0, s: 0 };
+        // bloqueo de misiones especiales (g = regalo, s = crucero, j = moto acuática): solo un jugador a la vez por tipo
+        const key = m.m === 'j' ? 'j' : m.m === 's' ? 's' : 'g';
+        room.locks = room.locks || { g: 0, s: 0, j: 0 };
         if (m.a) {
           const cur = room.locks[key] && room.players.has(room.locks[key]) ? room.locks[key] : 0;
           if (!cur || cur === me.id) {
