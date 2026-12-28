@@ -9979,7 +9979,7 @@ window.bbEv={get unread(){return EV.unread},set unread(v){EV.unread=v},
  force(){EV.days=Math.max(5,Math.ceil((EV.days+1)/5)*5);if(EV.st!=='idle'){EV.st='idle'}deliver()},
  get st(){return EV.st}};
 window.bbEvNet=(k,m)=>{if(k==='fe')deliver(true);else if(k==='fa'){EV.live=true;if(EV.st==='acc')activate(true)}};
-addEventListener('keydown',e=>{if(e.code==='KeyY'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&CITY&&started&&window.bbRig&&window.bbRig.on()&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))){e.preventDefault();e.stopImmediatePropagation();if(EV.st==='idle'||EV.st==='done'){EV.st='idle';window.bbEv.force()}else toast('🎉 Ya hay un evento en curso')}},true);
+addEventListener('keydown',e=>{if(e.code==='KeyY'&&e.shiftKey&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&CITY&&started&&window.bbRig&&window.bbRig.on()&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))){e.preventDefault();e.stopImmediatePropagation();if(EV.st==='idle'||EV.st==='done'){EV.st='idle';window.bbEv.force()}else toast('🎉 Ya hay un evento en curso')}},true);
 /* ---------- punto de encuentro ---------- */
 function gridOK(x,z){const X=Math.floor(x),Z=Math.floor(z),g=get(X,11,Z);return (g===1||g===7||g===91||g===6)&&!get(X,12,Z)&&!get(X,13,Z)}
 function standPt(){for(let r=15;r<40;r+=2)for(let k=0;k<24;k++){const a=k*Math.PI/12,x=C.x+Math.cos(a)*r,z=C.z+Math.sin(a)*r;if(gridOK(x,z))return [x,z]}return [C.x,C.z+20]}
@@ -10194,11 +10194,11 @@ function pose(R,b,bn,isPlayer){
  return bounce}
 /* ---------- bailarines: gente y enemigos a 80 bloques ---------- */
 function scan(){
- if(D.list.length<MAXD){const have=new Set(D.list.map(q=>q.o)),cand=[];
-  for(const o of SHP){if(!o.ped||o.remote||o.die||o.mis||o.seat||o.goto&&o.goto.L||!o.m||have.has(o))continue;
-   const d=Math.hypot(o.x-pl.x,o.z-pl.z);if(d>RAD||Math.abs(o.y-pl.y)>14)continue;cand.push([d,o])}
+ if(D.list.length<MAXD+80){const have=new Set(D.list.map(q=>q.o)),cand=[];
+  for(const o of SHP){if(!o.ped||o.remote||o.die||(o.mis&&!o.fm)||o.seat||o.goto&&o.goto.L||!o.m||have.has(o))continue;
+   const d=Math.hypot(o.x-pl.x,o.z-pl.z);if(d>RAD||Math.abs(o.y-pl.y)>14)continue;cand.push([o.fm?-1:d,o])}
   cand.sort((a,b)=>a[0]-b[0]);
-  for(const [d,o] of cand){if(D.list.length>=MAXD)break;
+  for(const [d,o] of cand){if(!o.fm&&D.list.filter(q=>!q.o.fm).length>=MAXD)break;
    if(CARS.some(c=>c.owner===o))continue;
    const i=SHP.indexOf(o);if(i<0)continue;SHP.splice(i,1);D.list.push({o,x:o.x,y:o.y,z:o.z,mc:-1})}}
  if(D.on&&!D.said&&D.list.length){D.said=true;toast('🕺 ¡'+D.list.length+' personas bailan contigo!')}}
@@ -10242,6 +10242,7 @@ function stop(msg){
 window.bbDanceFreeze=(x,z)=>D.on&&Math.hypot(x-pl.x,z-pl.z)<RAD;
 window.bbDanceOn=()=>D.on;
 window.bbDanceStop=()=>stop(false);
+window.bbDanceDrop=o=>{const i=D.list.findIndex(q=>q.o===o);if(i>=0)D.list.splice(i,1);if(!SHP.includes(o)&&o.m&&o.m.g&&o.m.g.parent)SHP.push(o)};
 /* ---------- bucle ---------- */
 function step(dt){
  remAudio(dt);
@@ -10420,7 +10421,7 @@ const g0=window.gtaStep;
 window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('C-4',e)}return r};
 })();
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 8 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 10 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
@@ -10435,6 +10436,27 @@ addEventListener('keydown',e=>{if(e.code!=='KeyL'||e.repeat||e.ctrlKey||e.metaKe
  else set(!window.bbNoStars)},true);
 const g0=window.gtaStep;let acc=0;
 window.gtaStep=dt=>{const r=g0(dt);acc+=dt;if(acc>.5){acc=0;try{if(window.bbNoStars&&window.bbArrest&&window.bbArrest.dbg.heat()>0)clearHeat();paint()}catch(e){}}return r};
+})();
+/* ===================== Y: 50 NPC en filas detrás de ti (quietos, bailan si bailas); Y otra vez los quita ===================== */
+(()=>{
+const FM={list:[]},N=50;
+const alive=()=>FM.list.filter(o=>!o.die&&(SHP.includes(o)||(o.m&&o.m.g&&o.m.g.parent)));
+function clear(){for(const o of FM.list){if(window.bbDanceDrop)window.bbDanceDrop(o);const j=SHP.indexOf(o);if(j>=0)delSheep(j)}FM.list=[]}
+function ground(x,z,y0){const X=Math.floor(x),Z=Math.floor(z);for(let y=Math.floor(y0)+3;y>=Math.floor(y0)-5;y--){const v=get(X,y,Z);if(v&&v!==WATER&&!get(X,y+1,Z)&&!get(X,y+2,Z))return y+1}return null}
+function spawn(ox,oy,oz,fx,fz){clear();const rx=-fz,rz=fx,ROWS=5,COLS=10;let n=0;
+ const rnd_=k=>(Math.random()-.5)*2*k;
+ for(let r=0;r<ROWS;r++){const back=4.6+r*2.4,shift=rnd_(.7),skew=rnd_(.05);
+  for(let c=0;c<COLS;c++){const t=(c-(COLS-1)/2)*1.9+shift+rnd_(.3),dd=back+rnd_(.4)-t*skew,x=ox-fx*dd+rx*t,z=oz-fz*dd+rz*t,gy=ground(x,z,oy);if(gy===null)continue;
+   const o=addPed(x,gy+.01,z);o.mis=1;o.brave=false;o.a=o.va=Math.atan2(fx,fz)+rnd_(.12);o.fm=1;FM.list.push(o);n++}}
+ return n}
+window.bbFmNet=m=>{if(m.v&&Array.isArray(m.p)&&Array.isArray(m.d))spawn(m.p[0],m.p[1],m.p[2],m.d[0],m.d[1]);else clear()};
+addEventListener('keydown',e=>{if(e.code!=='KeyY'||e.shiftKey||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!CITY||!started||dead||!$('start').hidden||!$('wo').hidden)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw),mp=window.bbMpOn&&window.bbMpOn();
+ if(alive().length){clear();toast('👥 Fila de NPC quitada');if(mp)try{window.bbMpSend({t:'ev',k:'fm',v:0})}catch(x){}}
+ else{const n=spawn(pl.x,pl.y,pl.z,fx,fz);toast('👥 '+n+' NPC formados detrás de ti en filas · Y para quitarlos');if(mp)try{window.bbMpSend({t:'ev',k:'fm',v:1,p:[+pl.x.toFixed(2),+pl.y.toFixed(2),+pl.z.toFixed(2)],d:[+fx.toFixed(3),+fz.toFixed(3)]})}catch(x){}}},true);
+const g0=window.gtaStep;window.gtaStep=dt=>{for(const o of FM.list){if(!o.die){o.flee=0;o.angry=0;o.goto=null}}return g0(dt)};
 })();
 /* ===================== Ñ: alternar entre día y noche (modo libre; en multijugador solo el creador de la sala) ===================== */
 (()=>{
@@ -10755,6 +10777,7 @@ function mpEvent(m){
  if(m.k==='ns'){if(window.bbNsNet)window.bbNsNet(m.v);return}
  if(m.k==='wh'){if(window.bbWhaleNet)window.bbWhaleNet(m);return}
  if(m.k==='gr'){if(window.bbGiftLockNet)window.bbGiftLockNet(m);return}
+ if(m.k==='fm'){if(window.bbFmNet)window.bbFmNet(m);return}
  if(m.k==='gx'&&Array.isArray(m.p)){if(window.bbGiftBlast)window.bbGiftBlast(m.p[0],m.p[1],m.p[2],false);return}
  const r=MP.rem.get(m.id);if(!r)return;
  if((m.k==='c4t'||m.k==='c4x')&&window.bbC4Net){bbC4Net(m);return}
