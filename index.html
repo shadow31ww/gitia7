@@ -10484,29 +10484,44 @@ const jetTxt=()=>({
 }[J5.stage]||'Sigue las instrucciones.');
 
 function pickOpenBeach(){
- const hx=pl.x,hz=pl.z;let best=null,bs=-1;
- for(let r=30;r<=1100;r+=10)for(let k=0;k<40;k++){
-  const a=k*Math.PI/20+r*.01,x=Math.floor(hx+Math.cos(a)*r)+.5,z=Math.floor(hz+Math.sin(a)*r)+.5;
-  if(x<40||z<40||x>W-40||z>D-40)continue;
-  const g=get(Math.floor(x),11,Math.floor(z));if(g!==6&&g!==1&&g!==7&&g!==91)continue;
-  for(const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]]){
-   if(get(Math.floor(x+ox*3),11,Math.floor(z+oz*3))!==WATER)continue;
-   let openDist=0;
-   for(let s=6;s<=400;s+=12){
-    const wx=Math.floor(x+ox*s),wz=Math.floor(z+oz*s);
-    if(wx<20||wz<20||wx>W-20||wz>D-20)break;
-    if(get(wx,11,wz)!==WATER)break;
-    openDist+=12;
+ const hx=pl.x,hz=pl.z;
+ // 1. Usar puntos de motos acuáticas ya calculados por el juego (instantáneo)
+ try{
+  if(window.bbSkiSpots){
+   const sk=window.bbSkiSpots();
+   if(sk&&sk.length){
+    let best=null,bd=-1;
+    for(const s of sk){
+     const d=Math.hypot(s.x-hx,s.z-hz);
+     if(d>80&&d<900&&d>bd){
+      bd=d;
+      const lx=s.lx!==undefined?s.lx:s.x,lz=s.lz!==undefined?s.lz:s.z;
+      const ox=s.x-lx,oz=s.z-lz,l=Math.hypot(ox,oz)||1;
+      best={x:Math.floor(lx)+.5,z:Math.floor(lz)+.5,ox:ox/l,oz:oz/l,len:d};
+     }
+    }
+    if(best)return best;
+    const s=sk[0],lx=s.lx!==undefined?s.lx:s.x,lz=s.lz!==undefined?s.lz:s.z;
+    const ox=s.x-lx,oz=s.z-lz,l=Math.hypot(ox,oz)||1;
+    return {x:Math.floor(lx)+.5,z:Math.floor(lz)+.5,ox:ox/l,oz:oz/l,len:Math.hypot(lx-hx,lz-hz)};
    }
-   const score=(g===6?100:0)+openDist;
-   if(score>bs){bs=score;best={x,z,ox,oz,openDist,len:Math.hypot(x-hx,z-hz)}}
+  }
+ }catch(e){}
+ // 2. Muestreo ultrarrápido (máximo 36 evaluaciones)
+ for(let r=120;r<=600;r+=120)for(let k=0;k<12;k++){
+  const a=k*Math.PI/6,x=Math.floor(hx+Math.cos(a)*r)+.5,z=Math.floor(hz+Math.sin(a)*r)+.5;
+  if(x<50||z<50||x>W-50||z>D-50)continue;
+  const g=get(Math.floor(x),11,Math.floor(z));
+  if(g===6||g===91||g===1||g===7){
+   const gx=Math.cos(a),gz=Math.sin(a);
+   if(get(Math.floor(x+gx*4),11,Math.floor(z+gz*4))===WATER){
+    return {x,z,ox:gx,oz:gz,len:r};
+   }
   }
  }
- if(!best){
-  const x=Math.floor(clamp(hx+200,60,W-60))+.5,z=Math.floor(clamp(hz+200,60,D-60))+.5;
-  best={x,z,ox:0,oz:1,openDist:250,len:Math.hypot(x-hx,z-hz)};
- }
- return best;
+ // 3. Coordenada de rescate infalible en la costa
+ const rx=Math.floor(clamp(hx+240,60,W-60))+.5,rz=Math.floor(clamp(hz+240,60,D-60))+.5;
+ return {x:rx,z:rz,ox:0,oz:1,len:240};
 }
 
 function jetTarget(A){
@@ -10717,7 +10732,7 @@ function jetStep(dt){
 }
 
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 13 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 14 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
