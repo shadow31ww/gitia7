@@ -7517,6 +7517,254 @@ window.bbShipRespawn=()=>{if(!(MS.ship&&MS.st==='go5'))return;const st=S4.stage;
  for(const c of sh.conts)if(c.open){c.open=false;for(const [x,y,z] of c.d){setB(x,y,z,95);dirty(x,z)}}
  if(S4.lp&&S4.cp&&Math.hypot(S4.lp[0]-sh.cx,S4.lp[1]-sh.cz)<130){pl.x=S4.cp.x;pl.z=S4.cp.z;pl.y=12.01;pl.vx=pl.vy=pl.vz=0;spawnEnemies(false);for(const o of S4.en)o.act=true;toast('☠️ Reapareces en el crucero: ¡otra vez!')}
  const c=sh.conts.find(q=>q.cargo);if(c){MS.qS=mkQuest({x:c.door[0],z:c.door[1]},'Cargamento');MS.qS.e='📦';if(window.bbMapRoute)bbMapRoute(MS.qS)}}
+/* ---------- misión 5: interceptación en alta mar ($600) ---------- */
+const J5={stage:'',ski:null,foe:null,foeSki:null,box:null,hp:100,dir:[0,1],beach:null,t:0,dead:false};
+const jetTxt=()=>({
+ tobeach:'Ve a la playa marcada. Tu contacto y tu moto acuática te esperan.',
+ talk:'Habla con tu contacto en la orilla ❓',
+ chase:'¡Sube a la moto acuática y persigue al soplón en mar abierto! Destrúyelo.',
+ collect:'¡El soplón explotó! Acércate al maletín flotante 📦 para recuperarlo.',
+ return:'¡Tienes el maletín! Regresa a la orilla con tu contacto ❓ para cobrar $600.'
+}[J5.stage]||'Sigue las instrucciones.');
+
+function pickOpenBeach(){
+ const hx=pl.x,hz=pl.z;
+ // 1. Buscar motos acuáticas existentes en el juego
+ try{
+  if(typeof bbSpawnSkis==='function'&&!CARS.some(c=>c.ski&&c.g))bbSpawnSkis();
+  const skis=CARS.filter(c=>c.ski&&c.g&&c!==car);
+  if(skis.length){
+   // Elegir la moto acuática a mejor distancia del jugador (entre 80 y 500m)
+   let best=null,bs=1e9;
+   for(const s of skis){
+    const d=Math.hypot(s.x-hx,s.z-hz);
+    const diff=Math.abs(d-260);
+    if(diff<bs){bs=diff;best=s}
+   }
+   const s=best||skis[0];
+   const lx=s.lx!==undefined?s.lx:(s.x-s.dx*5),lz=s.lz!==undefined?s.lz:(s.z-s.dz*5);
+   return {x:Math.floor(lx)+.5,z:Math.floor(lz)+.5,ox:s.dx,oz:s.dz,len:Math.hypot(lx-hx,lz-hz),ski:s};
+  }
+ }catch(e){}
+ // 2. Rescate garantizado hacia cualquier masa de agua cercana
+ for(let r=80;r<=500;r+=60)for(let k=0;k<8;k++){
+  const a=k*Math.PI/4,x=Math.floor(hx+Math.cos(a)*r)+.5,z=Math.floor(hz+Math.sin(a)*r)+.5;
+  if(x<30||z<30||x>W-30||z>D-30)continue;
+  if(get(Math.floor(x),11,Math.floor(z))===WATER){
+   const lx=x-Math.cos(a)*8,lz=z-Math.sin(a)*8;
+   return {x:Math.floor(lx)+.5,z:Math.floor(lz)+.5,ox:Math.cos(a),oz:Math.sin(a),len:r};
+  }
+ }
+ return {x:Math.floor(hx+160)+.5,z:Math.floor(hz+160)+.5,ox:0,oz:1,len:160};
+}
+
+function jetTarget(A){
+ if(!A||!A.ox)return {x:A.x,z:A.z+100,len:100};
+ return {x:A.x+A.ox*120,z:A.z+A.oz*120,len:120};
+}
+
+let marineTex=null;
+function mkMarineCase(){
+ if(!marineTex){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  g.fillStyle='#e65100';g.fillRect(0,0,64,64);
+  // black tactical edge bumpers
+  g.fillStyle='#1c1d21';g.fillRect(0,0,10,64);g.fillRect(54,0,10,64);g.fillRect(0,0,64,8);g.fillRect(0,56,64,8);
+  // high-vis yellow hazard warning stripes
+  g.fillStyle='#ffeb3b';
+  for(let x=12;x<52;x+=12){g.beginPath();g.moveTo(x,22);g.lineTo(x+6,22);g.lineTo(x+14,42);g.lineTo(x+8,42);g.closePath();g.fill()}
+  // steel latches
+  g.fillStyle='#b0bec5';g.fillRect(16,8,8,6);g.fillRect(40,8,8,6);g.fillRect(16,50,8,6);g.fillRect(40,50,8,6);
+  // handle
+  g.fillStyle='#212121';g.fillRect(24,28,16,8);
+  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;
+  marineTex=t;
+ }
+ const gr=new THREE.Group();
+ const m=new THREE.Mesh(new THREE.BoxGeometry(.42,.26,.32),new THREE.MeshLambertMaterial({map:marineTex}));
+ const buoy=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.08,12),new THREE.MeshLambertMaterial({color:0xff3d00}));
+ buoy.position.y=-.14;
+ gr.add(m,buoy);
+ return gr;
+}
+
+function jetInit(){
+ J5.stage='tobeach';J5.ski=null;J5.foe=null;J5.foeSki=null;J5.box=null;J5.hp=100;J5.dead=false;J5.t=0;
+ MS.st='go6';
+ J5.beach=MS.A;
+ MS.qA=mkQuest(MS.A,'Contacto en la playa');MS.qA.e='🏖️';
+}
+
+function jetSpawnPlayerSki(){
+ if(J5.ski&&CARS.includes(J5.ski))return;
+ const A=J5.beach||MS.A;if(!A)return;
+ const ox=A.ox||0,oz=A.oz||1,sx=A.x+ox*5,sz=A.z+oz*5;
+ const L=3.4,Wd=1.3,g=carMesh('moto acuática',0x00e5ff,L,Wd);g.userData.name='moto acuática de carreras';
+ const h=Math.atan2(ox,oz),cy=11+WTOP;
+ const c={ax:'x',line:0,a:0,b:W,dir:1,t:sx,k:0,L,Wd,max:22,v:0,s:0,g,wait:0,ghost:0,commit:false,x:sx,z:sz,dx:Math.sin(h),dz:Math.cos(h),cy,h,held:true,ski:true,vy:0};
+ g.position.set(sx,cy,sz);g.rotation.y=h;scene.add(g);seat(c,false);CARS.push(c);
+ J5.ski=c;
+}
+
+function jetSpawnFoe(){
+ const A=J5.beach||MS.A;if(!A)return;
+ const ox=A.ox||0,oz=A.oz||1;
+ J5.dir=[ox,oz];
+ const fx=A.x+ox*28,fz=A.z+oz*28,h=Math.atan2(ox,oz);
+ const L=3.4,Wd=1.3,g=carMesh('moto acuática',0xd50000,L,Wd);g.userData.name='moto acuática del soplón';
+ const cy=11+WTOP;
+ const c={ax:'x',line:0,a:0,b:W,dir:1,t:fx,k:0,L,Wd,max:16,v:0,s:14,g,wait:0,ghost:0,commit:false,x:fx,z:fz,dx:Math.sin(h),dz:Math.cos(h),cy,h,held:true,ski:true,vy:0};
+ g.position.set(fx,cy,fz);g.rotation.y=h;scene.add(g);CARS.push(c);
+ J5.foeSki=c;
+ const look=newLook();look.shirt=0x212121;look.pants=0x37474f;look.hair=0x111111;
+ const ped=addPed(fx,cy+.5,fz,look);ped.mis=1;ped.brave=false;
+ J5.foe=ped;
+ J5.hp=100;J5.dead=false;
+}
+
+function jetTalk(){
+ if(J5.stage==='talk'||J5.stage==='tobeach'){
+  const n=MS.n1;
+  dlgStart([
+   ['Contacto','¡Rápido, llegaste a tiempo! El soplón acaba de salir hacia mar abierto.',SUS],
+   ['Tú','¿Lleva los documentos y el dinero?',YOU],
+   ['Contacto','Sí, lo tiene todo en un maletín hermético. Si llega a aguas internacionales estamos fritos.',SUS],
+   ['Contacto','Te dejé esa moto acuática azul en el agua. Es rapidísima con Shift.',SUS],
+   ['Contacto','Persíguelo, dale con todo: dispárale o embístelo de lleno a máxima velocidad hasta que vuele en pedazos.',SUS],
+   ['Contacto','Recoges el maletín del agua y me lo traes aquí mismo. Te pagaré $600 en mano. ¡Ve ya!',SUS]
+  ],()=>{
+   J5.stage='chase';
+   jetSpawnFoe();
+   ting();toast('🚤 ¡Sube a la moto acuática y persigue al soplón! Dispara o embístelo');
+  });
+ }else if(J5.stage==='return'){
+  const n=MS.n1;
+  dlgStart([
+   ['Contacto','¡Lo vi explotar desde la costa! Excelente trabajo.',SUS],
+   ['Tú','Aquí tienes el maletín. No fue fácil alcanzarlo.',YOU,()=>handBag(n)],
+   ['Contacto','Está intacto. Ese maletín vale una fortuna para nosotros. Toma tus $600 bien merecidos.',SUS,()=>cashFx(n)],
+   ['Contacto','Descansa por hoy. Mañana te mandaré otro mensaje si surge algo.',SUS]
+  ],()=>{
+   cash+=600;bbSave();ting();toast('💵 +$600 · misión completada');
+   npcBag(n,false);release(n);MS.n1=null;cntInc();giftRelease();jetCleanup();setBag(false);MS.bagOn=false;
+   MS.st='idle';MS.near=null;if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;
+  });
+ }
+}
+
+function jetBlowFoe(){
+ if(J5.dead)return;J5.dead=true;
+ const c=J5.foeSki;if(!c)return;
+ rkBoom(c.x,c.cy+1,c.z);
+ if(J5.foe){const i=SHP.indexOf(J5.foe);if(i>=0)delSheep(i);J5.foe=null}
+ const bx=c.x,bz=c.z,by=11.6+WTOP;
+ const box=mkMarineCase();box.position.set(bx,by,bz);scene.add(box);J5.box=box;
+ const ic=CARS.indexOf(c);if(ic>=0)CARS.splice(ic,1);scene.remove(c.g);J5.foeSki=null;
+ J5.stage='collect';
+ MS.qB=mkQuest({x:bx,z:bz},'Maletín flotante');MS.qB.e='📦';
+ if(window.bbMapRoute)bbMapRoute(MS.qB);
+ ting();toast('💥 ¡Destruiste al soplón! Recoge el maletín flotante 📦');
+}
+
+function jetCleanup(){
+ if(J5.ski){const i=CARS.indexOf(J5.ski);if(i>=0)CARS.splice(i,1);if(J5.ski.g)scene.remove(J5.ski.g);J5.ski=null}
+ if(J5.foeSki){const i=CARS.indexOf(J5.foeSki);if(i>=0)CARS.splice(i,1);if(J5.foeSki.g)scene.remove(J5.foeSki.g);J5.foeSki=null}
+ if(J5.foe){const i=SHP.indexOf(J5.foe);if(i>=0)delSheep(i);J5.foe=null}
+ if(J5.box){scene.remove(J5.box);J5.box=null}
+ J5.stage='';J5.hp=100;J5.dead=false;
+}
+
+function jetStep(dt){
+ const st=J5.stage;
+ if(st==='tobeach'||st==='talk'){
+  const n=ensure(MS.A,'n1',true);
+  if(n&&n.die&&!MS.dlg){fail('❌ Mataste a tu contacto: misión cancelada');return}
+  if(!qs)qs=mkQ();
+  if(n&&!n.die){qs.visible=true;qs.position.set(n.x,n.y+2.55+Math.sin(performance.now()/260)*.12,n.z)}else qs.visible=false;
+  jetSpawnPlayerSki();
+  MS.near=(n&&!n.die&&!MS.dlg&&on()&&!car&&Math.hypot(pl.x-n.x,pl.z-n.z)<3.6&&Math.abs(pl.y-n.y)<2.2)?n:null;
+  if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');
+  talkBtn.style.display=((MS.near||MS.dlg)&&touch)?'block':'none';
+  setHud('🏖️ Ve a la orilla y habla con tu contacto ❓');
+ }else if(st==='chase'){
+  talkBtn.style.display='none';if(qs)qs.visible=false;MS.near=null;
+  const f=J5.foeSki;
+  if(!f||!f.g){jetBlowFoe();return}
+  // Mover al soplón hacia mar abierto con olas y estela
+  J5.t+=dt;
+  const spd=13.5+Math.sin(J5.t*1.5)*1.5;
+  const dx=J5.dir[0],dz=J5.dir[1];
+  f.x+=dx*spd*dt;f.z+=dz*spd*dt;f.s=spd;f.h=Math.atan2(dx,dz);
+  f.g.position.set(f.x,f.cy,f.z);f.g.rotation.y=f.h;
+  if(J5.foe){J5.foe.x=f.x;J5.foe.z=f.z;J5.foe.y=f.cy+.4;J5.foe.m.g.position.set(f.x,f.cy+.4,f.z);J5.foe.m.g.rotation.y=f.h}
+  // Estela de agua y espuma
+  if(Math.random()<dt*28)bbPt(1,f.x-dx*2+rnd(.8),f.cy+.2,f.z-dz*2+rnd(.8),-dx*3+rnd(1),.8+Math.random(),-dz*3+rnd(1),.6,1.4,.4,.3);
+
+  // Colisión directa (embestida del jugador a alta velocidad)
+  if(car&&car.ski){
+   const dc=Math.hypot(car.x-f.x,car.z-f.z);
+   if(dc<3.2){
+    const v=Math.abs(car.s||0);
+    if(v>8){
+     const dmg=Math.round(v*3.2);
+     J5.hp-=dmg;
+     noise(.7,.3,800);ting();
+     toast('💥 ¡Embestiste al soplón! Daño: '+dmg+' (Vida: '+Math.max(0,J5.hp)+')');
+     f.x+=car.dx*3;f.z+=car.dz*3;
+     if(J5.hp<=0){jetBlowFoe();return}
+    }
+   }
+  }
+
+  // Disparos directos al soplón
+  const dfp=Math.hypot(pl.x-f.x,pl.z-f.z);
+  if(fire&&dfp<50&&aim){
+   // Si el jugador apunta y dispara hacia él
+   const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw),toX=f.x-pl.x,toZ=f.z-pl.z,dist=Math.hypot(toX,toZ);
+   if((toX*fx+toZ*fz)/dist>.91){
+    J5.hp-=12;
+    FX.push({m:box(scene,.12,.12,.12,0xffd27a,f.x,f.cy+1,f.z),t:.12});ting();
+    if(J5.hp<=0){jetBlowFoe();return}
+   }
+  }
+
+  MS.qB=mkQuest({x:f.x,z:f.z},'Soplón en fuga');MS.qB.e='🚤';
+  if(window.bbMapRoute)bbMapRoute(MS.qB);
+  setHud('🚤 Persigue y destruye al soplón en mar abierto<br>Vida del objetivo: <b>'+Math.max(0,J5.hp)+'%</b> · Distancia: '+Math.round(dfp)+' m');
+
+  // Si escapa más de 450 bloques mar adentro
+  const dBeach=Math.hypot(f.x-J5.beach.x,f.z-J5.beach.z);
+  if(dBeach>420){fail('❌ El soplón escapó a mar abierto: misión cancelada');return}
+ }else if(st==='collect'){
+  talkBtn.style.display='none';if(qs)qs.visible=false;MS.near=null;
+  if(J5.box){
+   J5.t+=dt;
+   J5.box.position.y=11.6+WTOP+Math.sin(J5.t*3)*.08;
+   J5.box.rotation.y+=dt*.6;
+   const d=Math.hypot(pl.x-J5.box.position.x,pl.z-J5.box.position.z);
+   if(d<3.8){
+    scene.remove(J5.box);J5.box=null;
+    MS.bagOn=true;setBag(true);
+    J5.stage='return';
+    MS.qA=mkQuest(J5.beach,'Contacto en la orilla');MS.qA.e='🏖️';
+    if(window.bbMapRoute)bbMapRoute(MS.qA);
+    ting();toast('📦 ¡Recogiste el maletín! Llévaselo a tu contacto en la playa ❓');
+   }else{
+    setHud('📦 Recoge el maletín flotante · acércate en tu moto acuática ('+Math.round(d)+' m)');
+   }
+  }
+ }else if(st==='return'){
+  const n=ensure(MS.A,'n1',true);
+  if(n&&n.die&&!MS.dlg){fail('❌ Mataste a tu contacto: misión cancelada');return}
+  if(!qs)qs=mkQ();
+  if(n&&!n.die){qs.visible=true;qs.position.set(n.x,n.y+2.55+Math.sin(performance.now()/260)*.12,n.z)}else qs.visible=false;
+  MS.near=(n&&!n.die&&!MS.dlg&&on()&&!car&&Math.hypot(pl.x-n.x,pl.z-n.z)<3.6&&Math.abs(pl.y-n.y)<2.2)?n:null;
+  if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');
+  talkBtn.style.display=((MS.near||MS.dlg)&&touch)?'block':'none';
+  setHud('🏖️ Regresa a la orilla y dale el maletín a tu contacto ❓ para cobrar $600');
+ }
+}
+
 /* ---------- teclas ---------- */
 addEventListener('keydown',e=>{if(e.repeat)return;
  if((e.code==='KeyX'||e.code==='KeyC'||e.code==='Digit0'||e.code==='Numpad0')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
@@ -7529,7 +7777,8 @@ addEventListener('keydown',e=>{if(e.repeat)return;
    MS.st='idle';MS.force='j';MS.cnt=4;
    try{localStorage.setItem('bbMsCnt','4')}catch(_){}
    deliver();
-   toast('🚤 Misión 5 activada (alta mar) · abre el teléfono (P) y pulsa 3');
+   accept();
+   toast('🚤 Misión 5 aceptada (alta mar) · Sigue la ruta roja hasta el contacto en la orilla ❓');
    return;
   }
   if(active()){toast('Termina o cancela la misión actual primero');return}
@@ -10473,266 +10722,8 @@ const g0=window.gtaStep;
 window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('C-4',e)}return r};
 })();
 
-/* ---------- misión 5: interceptación en alta mar ($600) ---------- */
-const J5={stage:'',ski:null,foe:null,foeSki:null,box:null,hp:100,dir:[0,1],beach:null,t:0,dead:false};
-const jetTxt=()=>({
- tobeach:'Ve a la playa marcada. Tu contacto y tu moto acuática te esperan.',
- talk:'Habla con tu contacto en la orilla ❓',
- chase:'¡Sube a la moto acuática y persigue al soplón en mar abierto! Destrúyelo.',
- collect:'¡El soplón explotó! Acércate al maletín flotante 📦 para recuperarlo.',
- return:'¡Tienes el maletín! Regresa a la orilla con tu contacto ❓ para cobrar $600.'
-}[J5.stage]||'Sigue las instrucciones.');
-
-function pickOpenBeach(){
- const hx=pl.x,hz=pl.z;
- // 1. Usar puntos de motos acuáticas ya calculados por el juego (instantáneo)
- try{
-  if(window.bbSkiSpots){
-   const sk=window.bbSkiSpots();
-   if(sk&&sk.length){
-    let best=null,bd=-1;
-    for(const s of sk){
-     const d=Math.hypot(s.x-hx,s.z-hz);
-     if(d>80&&d<900&&d>bd){
-      bd=d;
-      const lx=s.lx!==undefined?s.lx:s.x,lz=s.lz!==undefined?s.lz:s.z;
-      const ox=s.x-lx,oz=s.z-lz,l=Math.hypot(ox,oz)||1;
-      best={x:Math.floor(lx)+.5,z:Math.floor(lz)+.5,ox:ox/l,oz:oz/l,len:d};
-     }
-    }
-    if(best)return best;
-    const s=sk[0],lx=s.lx!==undefined?s.lx:s.x,lz=s.lz!==undefined?s.lz:s.z;
-    const ox=s.x-lx,oz=s.z-lz,l=Math.hypot(ox,oz)||1;
-    return {x:Math.floor(lx)+.5,z:Math.floor(lz)+.5,ox:ox/l,oz:oz/l,len:Math.hypot(lx-hx,lz-hz)};
-   }
-  }
- }catch(e){}
- // 2. Muestreo ultrarrápido (máximo 36 evaluaciones)
- for(let r=120;r<=600;r+=120)for(let k=0;k<12;k++){
-  const a=k*Math.PI/6,x=Math.floor(hx+Math.cos(a)*r)+.5,z=Math.floor(hz+Math.sin(a)*r)+.5;
-  if(x<50||z<50||x>W-50||z>D-50)continue;
-  const g=get(Math.floor(x),11,Math.floor(z));
-  if(g===6||g===91||g===1||g===7){
-   const gx=Math.cos(a),gz=Math.sin(a);
-   if(get(Math.floor(x+gx*4),11,Math.floor(z+gz*4))===WATER){
-    return {x,z,ox:gx,oz:gz,len:r};
-   }
-  }
- }
- // 3. Coordenada de rescate infalible en la costa
- const rx=Math.floor(clamp(hx+240,60,W-60))+.5,rz=Math.floor(clamp(hz+240,60,D-60))+.5;
- return {x:rx,z:rz,ox:0,oz:1,len:240};
-}
-
-function jetTarget(A){
- if(!A||!A.ox)return {x:A.x,z:A.z+100,len:100};
- return {x:A.x+A.ox*120,z:A.z+A.oz*120,len:120};
-}
-
-let marineTex=null;
-function mkMarineCase(){
- if(!marineTex){
-  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
-  g.fillStyle='#e65100';g.fillRect(0,0,64,64);
-  // black tactical edge bumpers
-  g.fillStyle='#1c1d21';g.fillRect(0,0,10,64);g.fillRect(54,0,10,64);g.fillRect(0,0,64,8);g.fillRect(0,56,64,8);
-  // high-vis yellow hazard warning stripes
-  g.fillStyle='#ffeb3b';
-  for(let x=12;x<52;x+=12){g.beginPath();g.moveTo(x,22);g.lineTo(x+6,22);g.lineTo(x+14,42);g.lineTo(x+8,42);g.closePath();g.fill()}
-  // steel latches
-  g.fillStyle='#b0bec5';g.fillRect(16,8,8,6);g.fillRect(40,8,8,6);g.fillRect(16,50,8,6);g.fillRect(40,50,8,6);
-  // handle
-  g.fillStyle='#212121';g.fillRect(24,28,16,8);
-  const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;
-  marineTex=t;
- }
- const gr=new THREE.Group();
- const m=new THREE.Mesh(new THREE.BoxGeometry(.42,.26,.32),new THREE.MeshLambertMaterial({map:marineTex}));
- const buoy=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.08,12),new THREE.MeshLambertMaterial({color:0xff3d00}));
- buoy.position.y=-.14;
- gr.add(m,buoy);
- return gr;
-}
-
-function jetInit(){
- J5.stage='tobeach';J5.ski=null;J5.foe=null;J5.foeSki=null;J5.box=null;J5.hp=100;J5.dead=false;J5.t=0;
- MS.st='go6';
- J5.beach=MS.A;
- MS.qA=mkQuest(MS.A,'Contacto en la playa');MS.qA.e='🏖️';
-}
-
-function jetSpawnPlayerSki(){
- if(J5.ski&&CARS.includes(J5.ski))return;
- const A=J5.beach||MS.A;if(!A)return;
- const ox=A.ox||0,oz=A.oz||1,sx=A.x+ox*5,sz=A.z+oz*5;
- const L=3.4,Wd=1.3,g=carMesh('moto acuática',0x00e5ff,L,Wd);g.userData.name='moto acuática de carreras';
- const h=Math.atan2(ox,oz),cy=11+WTOP;
- const c={ax:'x',line:0,a:0,b:W,dir:1,t:sx,k:0,L,Wd,max:22,v:0,s:0,g,wait:0,ghost:0,commit:false,x:sx,z:sz,dx:Math.sin(h),dz:Math.cos(h),cy,h,held:true,ski:true,vy:0};
- g.position.set(sx,cy,sz);g.rotation.y=h;scene.add(g);seat(c,false);CARS.push(c);
- J5.ski=c;
-}
-
-function jetSpawnFoe(){
- const A=J5.beach||MS.A;if(!A)return;
- const ox=A.ox||0,oz=A.oz||1;
- J5.dir=[ox,oz];
- const fx=A.x+ox*28,fz=A.z+oz*28,h=Math.atan2(ox,oz);
- const L=3.4,Wd=1.3,g=carMesh('moto acuática',0xd50000,L,Wd);g.userData.name='moto acuática del soplón';
- const cy=11+WTOP;
- const c={ax:'x',line:0,a:0,b:W,dir:1,t:fx,k:0,L,Wd,max:16,v:0,s:14,g,wait:0,ghost:0,commit:false,x:fx,z:fz,dx:Math.sin(h),dz:Math.cos(h),cy,h,held:true,ski:true,vy:0};
- g.position.set(fx,cy,fz);g.rotation.y=h;scene.add(g);CARS.push(c);
- J5.foeSki=c;
- const look=newLook();look.shirt=0x212121;look.pants=0x37474f;look.hair=0x111111;
- const ped=addPed(fx,cy+.5,fz,look);ped.mis=1;ped.brave=false;
- J5.foe=ped;
- J5.hp=100;J5.dead=false;
-}
-
-function jetTalk(){
- if(J5.stage==='talk'||J5.stage==='tobeach'){
-  const n=MS.n1;
-  dlgStart([
-   ['Contacto','¡Rápido, llegaste a tiempo! El soplón acaba de salir hacia mar abierto.',SUS],
-   ['Tú','¿Lleva los documentos y el dinero?',YOU],
-   ['Contacto','Sí, lo tiene todo en un maletín hermético. Si llega a aguas internacionales estamos fritos.',SUS],
-   ['Contacto','Te dejé esa moto acuática azul en el agua. Es rapidísima con Shift.',SUS],
-   ['Contacto','Persíguelo, dale con todo: dispárale o embístelo de lleno a máxima velocidad hasta que vuele en pedazos.',SUS],
-   ['Contacto','Recoges el maletín del agua y me lo traes aquí mismo. Te pagaré $600 en mano. ¡Ve ya!',SUS]
-  ],()=>{
-   J5.stage='chase';
-   jetSpawnFoe();
-   ting();toast('🚤 ¡Sube a la moto acuática y persigue al soplón! Dispara o embístelo');
-  });
- }else if(J5.stage==='return'){
-  const n=MS.n1;
-  dlgStart([
-   ['Contacto','¡Lo vi explotar desde la costa! Excelente trabajo.',SUS],
-   ['Tú','Aquí tienes el maletín. No fue fácil alcanzarlo.',YOU,()=>handBag(n)],
-   ['Contacto','Está intacto. Ese maletín vale una fortuna para nosotros. Toma tus $600 bien merecidos.',SUS,()=>cashFx(n)],
-   ['Contacto','Descansa por hoy. Mañana te mandaré otro mensaje si surge algo.',SUS]
-  ],()=>{
-   cash+=600;bbSave();ting();toast('💵 +$600 · misión completada');
-   npcBag(n,false);release(n);MS.n1=null;cntInc();giftRelease();jetCleanup();setBag(false);MS.bagOn=false;
-   MS.st='idle';MS.near=null;if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;
-  });
- }
-}
-
-function jetBlowFoe(){
- if(J5.dead)return;J5.dead=true;
- const c=J5.foeSki;if(!c)return;
- rkBoom(c.x,c.cy+1,c.z);
- if(J5.foe){const i=SHP.indexOf(J5.foe);if(i>=0)delSheep(i);J5.foe=null}
- const bx=c.x,bz=c.z,by=11.6+WTOP;
- const box=mkMarineCase();box.position.set(bx,by,bz);scene.add(box);J5.box=box;
- const ic=CARS.indexOf(c);if(ic>=0)CARS.splice(ic,1);scene.remove(c.g);J5.foeSki=null;
- J5.stage='collect';
- MS.qB=mkQuest({x:bx,z:bz},'Maletín flotante');MS.qB.e='📦';
- if(window.bbMapRoute)bbMapRoute(MS.qB);
- ting();toast('💥 ¡Destruiste al soplón! Recoge el maletín flotante 📦');
-}
-
-function jetCleanup(){
- if(J5.ski){const i=CARS.indexOf(J5.ski);if(i>=0)CARS.splice(i,1);if(J5.ski.g)scene.remove(J5.ski.g);J5.ski=null}
- if(J5.foeSki){const i=CARS.indexOf(J5.foeSki);if(i>=0)CARS.splice(i,1);if(J5.foeSki.g)scene.remove(J5.foeSki.g);J5.foeSki=null}
- if(J5.foe){const i=SHP.indexOf(J5.foe);if(i>=0)delSheep(i);J5.foe=null}
- if(J5.box){scene.remove(J5.box);J5.box=null}
- J5.stage='';J5.hp=100;J5.dead=false;
-}
-
-function jetStep(dt){
- const st=J5.stage;
- if(st==='tobeach'||st==='talk'){
-  const n=ensure(MS.A,'n1',true);
-  if(n&&n.die&&!MS.dlg){fail('❌ Mataste a tu contacto: misión cancelada');return}
-  if(!qs)qs=mkQ();
-  if(n&&!n.die){qs.visible=true;qs.position.set(n.x,n.y+2.55+Math.sin(performance.now()/260)*.12,n.z)}else qs.visible=false;
-  jetSpawnPlayerSki();
-  MS.near=(n&&!n.die&&!MS.dlg&&on()&&!car&&Math.hypot(pl.x-n.x,pl.z-n.z)<3.6&&Math.abs(pl.y-n.y)<2.2)?n:null;
-  if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');
-  talkBtn.style.display=((MS.near||MS.dlg)&&touch)?'block':'none';
-  setHud('🏖️ Ve a la orilla y habla con tu contacto ❓');
- }else if(st==='chase'){
-  talkBtn.style.display='none';if(qs)qs.visible=false;MS.near=null;
-  const f=J5.foeSki;
-  if(!f||!f.g){jetBlowFoe();return}
-  // Mover al soplón hacia mar abierto con olas y estela
-  J5.t+=dt;
-  const spd=13.5+Math.sin(J5.t*1.5)*1.5;
-  const dx=J5.dir[0],dz=J5.dir[1];
-  f.x+=dx*spd*dt;f.z+=dz*spd*dt;f.s=spd;f.h=Math.atan2(dx,dz);
-  f.g.position.set(f.x,f.cy,f.z);f.g.rotation.y=f.h;
-  if(J5.foe){J5.foe.x=f.x;J5.foe.z=f.z;J5.foe.y=f.cy+.4;J5.foe.m.g.position.set(f.x,f.cy+.4,f.z);J5.foe.m.g.rotation.y=f.h}
-  // Estela de agua y espuma
-  if(Math.random()<dt*28)bbPt(1,f.x-dx*2+rnd(.8),f.cy+.2,f.z-dz*2+rnd(.8),-dx*3+rnd(1),.8+Math.random(),-dz*3+rnd(1),.6,1.4,.4,.3);
-
-  // Colisión directa (embestida del jugador a alta velocidad)
-  if(car&&car.ski){
-   const dc=Math.hypot(car.x-f.x,car.z-f.z);
-   if(dc<3.2){
-    const v=Math.abs(car.s||0);
-    if(v>8){
-     const dmg=Math.round(v*3.2);
-     J5.hp-=dmg;
-     noise(.7,.3,800);ting();
-     toast('💥 ¡Embestiste al soplón! Daño: '+dmg+' (Vida: '+Math.max(0,J5.hp)+')');
-     f.x+=car.dx*3;f.z+=car.dz*3;
-     if(J5.hp<=0){jetBlowFoe();return}
-    }
-   }
-  }
-
-  // Disparos directos al soplón
-  const dfp=Math.hypot(pl.x-f.x,pl.z-f.z);
-  if(fire&&dfp<50&&aim){
-   // Si el jugador apunta y dispara hacia él
-   const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw),toX=f.x-pl.x,toZ=f.z-pl.z,dist=Math.hypot(toX,toZ);
-   if((toX*fx+toZ*fz)/dist>.91){
-    J5.hp-=12;
-    FX.push({m:box(scene,.12,.12,.12,0xffd27a,f.x,f.cy+1,f.z),t:.12});ting();
-    if(J5.hp<=0){jetBlowFoe();return}
-   }
-  }
-
-  MS.qB=mkQuest({x:f.x,z:f.z},'Soplón en fuga');MS.qB.e='🚤';
-  if(window.bbMapRoute)bbMapRoute(MS.qB);
-  setHud('🚤 Persigue y destruye al soplón en mar abierto<br>Vida del objetivo: <b>'+Math.max(0,J5.hp)+'%</b> · Distancia: '+Math.round(dfp)+' m');
-
-  // Si escapa más de 450 bloques mar adentro
-  const dBeach=Math.hypot(f.x-J5.beach.x,f.z-J5.beach.z);
-  if(dBeach>420){fail('❌ El soplón escapó a mar abierto: misión cancelada');return}
- }else if(st==='collect'){
-  talkBtn.style.display='none';if(qs)qs.visible=false;MS.near=null;
-  if(J5.box){
-   J5.t+=dt;
-   J5.box.position.y=11.6+WTOP+Math.sin(J5.t*3)*.08;
-   J5.box.rotation.y+=dt*.6;
-   const d=Math.hypot(pl.x-J5.box.position.x,pl.z-J5.box.position.z);
-   if(d<3.8){
-    scene.remove(J5.box);J5.box=null;
-    MS.bagOn=true;setBag(true);
-    J5.stage='return';
-    MS.qA=mkQuest(J5.beach,'Contacto en la orilla');MS.qA.e='🏖️';
-    if(window.bbMapRoute)bbMapRoute(MS.qA);
-    ting();toast('📦 ¡Recogiste el maletín! Llévaselo a tu contacto en la playa ❓');
-   }else{
-    setHud('📦 Recoge el maletín flotante · acércate en tu moto acuática ('+Math.round(d)+' m)');
-   }
-  }
- }else if(st==='return'){
-  const n=ensure(MS.A,'n1',true);
-  if(n&&n.die&&!MS.dlg){fail('❌ Mataste a tu contacto: misión cancelada');return}
-  if(!qs)qs=mkQ();
-  if(n&&!n.die){qs.visible=true;qs.position.set(n.x,n.y+2.55+Math.sin(performance.now()/260)*.12,n.z)}else qs.visible=false;
-  MS.near=(n&&!n.die&&!MS.dlg&&on()&&!car&&Math.hypot(pl.x-n.x,pl.z-n.z)<3.6&&Math.abs(pl.y-n.y)<2.2)?n:null;
-  if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');
-  talkBtn.style.display=((MS.near||MS.dlg)&&touch)?'block':'none';
-  setHud('🏖️ Regresa a la orilla y dale el maletín a tu contacto ❓ para cobrar $600');
- }
-}
-
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 14 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 16 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
@@ -11524,7 +11515,7 @@ function rtToggle(a,q){if(!a||!q)return;
  RT={q};rtT=0;rtCalc(a);snd(ting);
  showMsg('📍 Ruta a '+q.e+' '+q.n+' · '+Math.round(RT.len)+' m'+(RT.fake?' (sin camino por calle, línea recta)':''));tipEl.textContent=tipFor(q)}
 function rtTick(a,dt){if(!RT)return;const q=RT.q;
- if(Math.hypot(a.pl.x-q.dx,a.pl.z-q.dz)<7||Math.hypot(a.pl.x-q.x,a.pl.z-q.z)<10){rtClear();if(!q.mis&&typeof toast==='function')toast('📍 Llegaste a '+q.e+' '+q.n);return}
+ if(!q.mis&&(Math.hypot(a.pl.x-q.dx,a.pl.z-q.dz)<7||Math.hypot(a.pl.x-q.x,a.pl.z-q.z)<10)){rtClear();if(typeof toast==='function')toast('📍 Llegaste a '+q.e+' '+q.n);return}
  rtT+=dt;if(rtT>.8&&Math.hypot(a.pl.x-RT.lx,a.pl.z-RT.lz)>4){rtT=0;rtCalc(a)}}
 function hudUpd(){if(RT&&st===0){const tx='📍 '+RT.q.e+' '+RT.q.n+' · '+Math.max(1,Math.round(RT.len))+' m';if(rtHud._t!==tx){rtHud._t=tx;rtHud.textContent=tx}if(rtHud._d!==1){rtHud._d=1;rtHud.style.display='block'}}else if(rtHud._d!==0){rtHud._d=0;rtHud.style.display='none'}}
 function hitAt(x,y){let b=-1,bd=1e9;for(const q of hits){const d=Math.hypot(q.x-x,q.y-y);if(d<Math.max(14,q.r*1.3)&&d<bd){bd=d;b=q.i}}return b}
