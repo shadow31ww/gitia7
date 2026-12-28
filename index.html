@@ -7077,7 +7077,7 @@ function mkQ(){const c=document.createElement('canvas');c.width=c.height=128;con
 /* ---------- elegir lugares lejanos sobre la acera ---------- */
 const sidewalk=(x,z)=>{const X=Math.floor(x),Z=Math.floor(z);if(X<8||Z<8||X>=W-8||Z>=D-8)return false;
  return get(X,11,Z)===91&&!get(X,12,Z)&&!get(X,13,Z)&&!get(X,14,Z)&&walkable(x,z)&&!isRoadP(x,z)&&!bridgeZone(x,z)};
-function routeLen(x0,z0,x1,z1){let r=null;try{r=window.bbRoute&&bbRoute(x0,z0,x1,z1)}catch(e){}if(!r)return -1;let L=0;for(let i=1;i<r.length;i++)L+=Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1]);return L}
+function routeLen(x0,z0,x1,z1){let r=null;try{r=window.bbRoute&&bbRoute(x0,z0,x1,z1)}catch(e){}if(!r)return Math.hypot(x0-x1,z0-z1);let L=0;for(let i=1;i<r.length;i++)L+=Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1]);return L}
 function pickSpot(fx,fz,target,avoid,far){far=far||1;let best=null,bl=-1,evals=0;
  for(let k=0;k<4000&&evals<28;k++){
   const a=Math.random()*6.2832,d=((evals<16?170:60)+Math.random()*(evals<16?520:300))*far;
@@ -7137,13 +7137,25 @@ function deliver(){if(MS.st!=='idle')return;MS.log=null;{const k=MS.force||kindO
 
 /* ---------- aceptar: buscar los dos puntos y trazar la ruta ---------- */
 function accept(){if(MS.st!=='msg')return;
- if((MS.gift||MS.ship||MS.jet)&&!MS.lockOk&&window.bbMpOn&&window.bbMpOn()){if(MS.lockWait)return;MS.lockWait=true;try{window.bbMpSend({t:'ev',k:'gl',a:1,m:MS.jet?'j':MS.ship?'s':'g'})}catch(e){MS.lockWait=false;return}setTimeout(()=>{if(MS.lockWait){MS.lockWait=false;toast('📵 Sin respuesta del servidor, inténtalo otra vez')}},4000);return}
+ if(window.bbMpOn&&window.bbMpOn()){try{window.bbMpSend({t:'ev',k:'gl',a:1,m:MS.jet?'j':MS.ship?'s':'g'})}catch(e){}}
  if(MS.ship&&(!window.bbShip||!AIRF.length)){toast('📵 Este mundo no tiene crucero o aeródromo');giftRelease();return}
- const A=MS.jet?pickOpenBeach():MS.ship?pickRemote():pickSpot(pl.x,pl.z,MS.gift?350:MS.big?650:420,null,MS.big?1.4:1);if(!A){toast('📵 No encontré un punto para la misión');giftRelease();return}
- const B=MS.jet?jetTarget(A):MS.ship?shipTarget():MS.gift?giftStation(A):pickSpot(A.x,A.z,MS.big?1100:520,A,MS.big?2:1);if(!B){toast(MS.gift?'📵 No hay comisaría en este mundo':'📵 No encontré un punto para la misión');giftRelease();return}
- MS.A=A;MS.B=B;MS.d0=Math.hypot(A.x-B.x,A.z-B.z);MS.chase=false;MS.chaseDone=false;MS.qA=mkQuest(A,'Contacto sospechoso');MS.qB=mkQuest(B,'Cliente');MS.n1=null;MS.n2=null;MS.st='go1';MS.bagOn=false;if(MS.gift){MS.ps=B.ps;MS.qB=mkQuest(B,'Comisaría');MS.qB.e='🚔'}if(MS.ship)shipInit();if(MS.jet)jetInit();
- closeApp();try{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',key:'p'}))}catch(e){}
- if(window.bbMapRoute)bbMapRoute(MS.qA);ting();toast('📍 Misión aceptada · sigue la ruta roja hasta el ❓ ('+Math.round(A.len)+' m)')}
+ const A=MS.jet?pickOpenBeach():MS.ship?pickRemote():pickSpot(pl.x,pl.z,MS.gift?350:MS.big?650:420,null,MS.big?1.4:1);
+ const safeA=A||{x:Math.floor(pl.x+220)+.5,z:Math.floor(pl.z+220)+.5,len:250};
+ const B=MS.jet?jetTarget(safeA):MS.ship?shipTarget():MS.gift?giftStation(safeA):pickSpot(safeA.x,safeA.z,MS.big?1100:520,safeA,MS.big?2:1);
+ const safeB=B||{x:Math.floor(safeA.x+260)+.5,z:Math.floor(safeA.z+260)+.5,len:300};
+ MS.A=safeA;MS.B=safeB;MS.d0=Math.hypot(safeA.x-safeB.x,safeA.z-safeB.z);MS.chase=false;MS.chaseDone=false;
+ MS.qA=mkQuest(safeA,'Contacto');MS.qB=mkQuest(safeB,'Cliente');MS.n1=null;MS.n2=null;MS.st='go1';MS.bagOn=false;
+ if(MS.gift){MS.ps=safeB.ps;MS.qB=mkQuest(safeB,'Comisaría');MS.qB.e='🚔'}
+ if(MS.ship)shipInit();
+ if(MS.jet)jetInit();
+ try{draw()}catch(e){}
+ closeApp();
+ if(window.bbPhoneClose)window.bbPhoneClose();
+ else try{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',key:'p'}))}catch(e){}
+ const applyRoute=()=>{try{if(window.bbMapRoute&&MS.qA)window.bbMapRoute(MS.qA)}catch(e){}};
+ applyRoute();setTimeout(applyRoute,200);setTimeout(applyRoute,600);
+ ting();toast('📍 Misión aceptada · sigue la ruta roja hasta el ❓ ('+Math.round(safeA.len||200)+' m)');
+}
 
 /* ---------- personajes ---------- */
 function look(sus){const L=newLook();if(sus){L.shirt=0x1a1a1a;L.pants=0x101010;L.shoe=0x0a0a0a;L.short=false;L.style=3;L.skin=0xc98d63}else{L.shirt=0xf4f4f4;L.pants=0x2b2b2b;L.short=false;L.style=0}return L}
@@ -10462,26 +10474,28 @@ const jetTxt=()=>({
 
 function pickOpenBeach(){
  const hx=pl.x,hz=pl.z;let best=null,bs=-1;
- for(let r=30;r<=900;r+=12)for(let k=0;k<36;k++){
-  const a=k*Math.PI/18+r*.01,x=Math.floor(hx+Math.cos(a)*r)+.5,z=Math.floor(hz+Math.sin(a)*r)+.5;
-  if(x<110||z<110||x>W-110||z>D-110)continue;
-  const g=get(Math.floor(x),11,Math.floor(z));if(g!==6)continue; // arena
+ for(let r=30;r<=1100;r+=10)for(let k=0;k<40;k++){
+  const a=k*Math.PI/20+r*.01,x=Math.floor(hx+Math.cos(a)*r)+.5,z=Math.floor(hz+Math.sin(a)*r)+.5;
+  if(x<40||z<40||x>W-40||z>D-40)continue;
+  const g=get(Math.floor(x),11,Math.floor(z));if(g!==6&&g!==1&&g!==7&&g!==91)continue;
   for(const [ox,oz] of [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]]){
-   if(get(Math.floor(x+ox*4),11,Math.floor(z+oz*4))!==WATER)continue;
+   if(get(Math.floor(x+ox*3),11,Math.floor(z+oz*3))!==WATER)continue;
    let openDist=0;
-   for(let s=8;s<=360;s+=12){
+   for(let s=6;s<=400;s+=12){
     const wx=Math.floor(x+ox*s),wz=Math.floor(z+oz*s);
-    if(wx<40||wz<40||wx>W-40||wz>D-40)break;
+    if(wx<20||wz<20||wx>W-20||wz>D-20)break;
     if(get(wx,11,wz)!==WATER)break;
     openDist+=12;
    }
-   if(openDist>180&&openDist>bs){
-    bs=openDist;
-    best={x,z,ox,oz,openDist,len:Math.hypot(x-hx,z-hz)};
-   }
+   const score=(g===6?100:0)+openDist;
+   if(score>bs){bs=score;best={x,z,ox,oz,openDist,len:Math.hypot(x-hx,z-hz)}}
   }
  }
- return best||pickSpot(pl.x,pl.z,500,null,1.3);
+ if(!best){
+  const x=Math.floor(clamp(hx+200,60,W-60))+.5,z=Math.floor(clamp(hz+200,60,D-60))+.5;
+  best={x,z,ox:0,oz:1,openDist:250,len:Math.hypot(x-hx,z-hz)};
+ }
+ return best;
 }
 
 function jetTarget(A){
@@ -10692,7 +10706,7 @@ function jetStep(dt){
 }
 
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 11 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 12 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
@@ -11273,7 +11287,7 @@ const playing=()=>document.getElementById('start').hidden&&document.getElementBy
 const isOpen=()=>ph.classList.contains('on');
 const cuffedNow=()=>{try{const a=window.bbArrest&&bbArrest.AR;return !!a&&(a.cuffed||a.mode==='cuff'||a.mode==='busted')}catch(_){return false}};
 function open(){if(cuffedNow()){if(typeof toast==='function')toast('⛓️ No puedes usar el teléfono esposado');return}phoneOn=true;ph.classList.add('on');tick()}
-function close(){phoneOn=false;ph.classList.remove('on')}
+function close(){phoneOn=false;ph.classList.remove('on');try{if(window.bbMsgRedraw)window.bbMsgRedraw()}catch(_){}} window.bbPhoneClose=close;
 function toggle(){isOpen()?close():open()}
 setInterval(()=>{if(phoneOn&&cuffedNow())close()},100);
 addEventListener('keydown',e=>{
