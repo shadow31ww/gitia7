@@ -6990,6 +6990,13 @@ const mkBag=()=>{const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({colo
 const bagP=mkBag();
 const hud=document.createElement('div');hud.style.cssText='position:fixed;right:14px;top:44px;z-index:21;display:none;max-width:60vw;padding:5px 10px;border-radius:10px;background:rgba(0,0,0,.62);border:1px solid #ffd23d;color:#fff;font:700 13px system-ui;text-align:right;pointer-events:none;text-shadow:0 1px 3px #000';document.body.append(hud);
 const warn=document.createElement('div');warn.style.cssText='position:fixed;left:50%;top:78px;transform:translateX(-50%);z-index:46;display:none;max-width:min(92vw,720px);padding:10px 18px;border-radius:12px;background:#b71c1c;border:2px solid #ff8a80;color:#fff;font:800 clamp(14px,2.2vw,20px)/1.3 system-ui;text-align:center;text-shadow:0 2px 4px #000;box-shadow:0 0 22px #ff1744aa;pointer-events:none';warn.textContent='🚨 No puedes entregar el pedido con más de 4 estrellas. Pierde las estrellas o muere para continuar la misión.';document.body.append(warn);
+const alertEl=document.createElement('div');alertEl.style.cssText='position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:47;display:none;width:min(94vw,900px);padding:16px 22px;border-radius:14px;background:rgba(183,28,28,.94);border:3px solid #ff8a80;color:#fff;font:900 clamp(20px,4vw,40px)/1.2 system-ui;text-align:center;text-shadow:0 2px 6px #000;box-shadow:0 0 40px #ff1744;pointer-events:none;animation:bbBlinkA .5s infinite';document.body.append(alertEl);
+const stA=document.createElement('style');stA.textContent='@keyframes bbBlinkA{50%{opacity:.6}}';document.head.append(stA);let alertT=0;
+function bigAlert(t){alertEl.textContent=t;alertEl.style.display='block';ting();clearTimeout(alertT);alertT=setTimeout(()=>{alertEl.style.display='none'},6500)}
+function endChase(){MS.chase=false;MS.chaseDone=true;cpClear();
+ for(let i=SHP.length-1;i>=0;i--){const o=SHP[i];if(o&&o.cop&&!o.mis&&!o.story&&!o.gang)delSheep(i)}
+ for(let i=CARS.length-1;i>=0;i--){const c=CARS[i];if(c&&c!==car&&copPol(c)&&!c.story){scene.remove(c.g);CARS.splice(i,1)}}
+ toast('🚔 ¡Despistaste a la policía! Ya puedes entregar el paquete')}
 const REPL=['Entiendo… qué lástima. Ya buscaré a alguien más para este trabajito.','Está bien, sin rencores. Mañana te escribo si surge algo.','Hmm… me dejas colgado, pero lo entiendo. Cuídate.'];
 const sub=document.createElement('div');sub.style.cssText='position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:44;width:min(92vw,980px);display:none;text-align:center;padding:14px 22px;border-radius:16px;background:rgba(0,0,0,.66);border:2px solid #fff3;color:#fff;font:800 clamp(22px,4.2vw,42px)/1.25 system-ui,sans-serif;text-shadow:0 2px 6px #000;pointer-events:auto;touch-action:none';document.body.append(sub);
 sub.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();dlgNext()});
@@ -7002,9 +7009,9 @@ function mkQ(){const c=document.createElement('canvas');c.width=c.height=128;con
 const sidewalk=(x,z)=>{const X=Math.floor(x),Z=Math.floor(z);if(X<8||Z<8||X>=W-8||Z>=D-8)return false;
  return get(X,11,Z)===91&&!get(X,12,Z)&&!get(X,13,Z)&&!get(X,14,Z)&&walkable(x,z)&&!isRoadP(x,z)&&!bridgeZone(x,z)};
 function routeLen(x0,z0,x1,z1){let r=null;try{r=window.bbRoute&&bbRoute(x0,z0,x1,z1)}catch(e){}if(!r)return -1;let L=0;for(let i=1;i<r.length;i++)L+=Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1]);return L}
-function pickSpot(fx,fz,target,avoid){let best=null,bl=-1,evals=0;
+function pickSpot(fx,fz,target,avoid,far){far=far||1;let best=null,bl=-1,evals=0;
  for(let k=0;k<4000&&evals<28;k++){
-  const a=Math.random()*6.2832,d=(evals<16?170:60)+Math.random()*(evals<16?520:300);
+  const a=Math.random()*6.2832,d=((evals<16?170:60)+Math.random()*(evals<16?520:300))*far;
   const x=Math.floor(fx+Math.cos(a)*d)+.5,z=Math.floor(fz+Math.sin(a)*d)+.5;
   if(!sidewalk(x,z))continue;if(avoid&&Math.hypot(x-avoid.x,z-avoid.z)<60)continue;
   evals++;const L=routeLen(fx,fz,x,z);if(L<0)continue;
@@ -7023,7 +7030,7 @@ function ui(){const ph=document.getElementById('bbPhone');if(!ph)return;
  if(dot)dot.style.display=(MS.unread||(window.bbEv&&window.bbEv.unread))?'block':'none'}
 const CH=[];
 const chatTitle=k=>k==='m'?'❓ Número desconocido':'🎉 Evento especial';
-const chatPrev=k=>k==='m'?(MS.st==='msg'?'Oye, soy yo. Tengo un trabajito para ti…':active()?(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓':'Ya tienes la bolsa. Llévala al cliente'):(MS.log&&MS.log.length?MS.log[MS.log.length-1].t:'Sin mensajes nuevos')):(window.bbEv?window.bbEv.prev():'');
+const chatPrev=k=>k==='m'?(MS.st==='msg'?(MS.big?'Tengo un paquete más grande para ti…':'Oye, soy yo. Tengo un trabajito para ti…'):active()?(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓':'Ya tienes la bolsa. Llévala al cliente'):(MS.log&&MS.log.length?MS.log[MS.log.length-1].t:'Sin mensajes nuevos')):(window.bbEv?window.bbEv.prev():'');
 const chatUnread=k=>k==='m'?!!MS.unread:!!(window.bbEv&&window.bbEv.unread);
 window.bbChatAdd=k=>{if(!CH.includes(k))CH.push(k);if(MS.msgOpen)draw()};
 window.bbMsgRedraw=()=>{if(MS.msgOpen)draw()};
@@ -7041,9 +7048,9 @@ function draw(){ui();if(!scr)return;
   if(CH.length)foot='<div style="text-align:center;opacity:.8">Pulsa '+(CH.length>1?'1-'+CH.length:'1')+' para abrir un chat · Esc: volver</div>'}
  else{const k=CH[MS.view-1];h=hd('← '+chatTitle(k));
   if(k==='m'){
-   if(MS.st==='msg'){h+=bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Es un camino largo, pero pagan <b>$200</b>. ¿Te animas?');
+   if(MS.st==='msg'){h+=(MS.big?bub('Hola otra vez. Esta vez es un paquete más grande y delicado: recógelo en el punto ❓ y llévaselo a mi cliente.')+bub('El viaje es <b>mucho más largo</b>, pero pagan <b>$450</b>. Mantén la cabeza fría. ¿Te animas?'):bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Es un camino largo, pero pagan <b>$200</b>. ¿Te animas?'));
     foot='<button id="msOk" style="width:100%;padding:7px;border-radius:9px;border:0;background:#43a047;color:#fff;font:800 11px system-ui">✅ Aceptar (Enter)</button>'}
-   else if(active()){h+=bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Va, acepto.',1)+bub(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto. No le hagas nada.':'Ya tienes la bolsa. Llévala al cliente, sigue la ruta roja ❓.');foot='<button id="msCancel" style="width:100%;padding:6px;border-radius:9px;border:0;background:#b71c1c;color:#fff;font:800 10px system-ui">🗑️ Cancelar misión (Borrar / Supr)</button><div style="text-align:center;opacity:.7;margin-top:3px">Esc: volver a los chats</div>'}
+   else if(active()){h+=bub(MS.big?'Hola otra vez. Esta vez es un paquete más grande y delicado. Pagan $450, pero el viaje es mucho más largo.':'Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Va, acepto.',1)+bub(MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto. No le hagas nada.':'Ya tienes la bolsa. Llévala al cliente, sigue la ruta roja ❓.');foot='<button id="msCancel" style="width:100%;padding:6px;border-radius:9px;border:0;background:#b71c1c;color:#fff;font:800 10px system-ui">🗑️ Cancelar misión (Borrar / Supr)</button><div style="text-align:center;opacity:.7;margin-top:3px">Esc: volver a los chats</div>'}
    else if(MS.log&&MS.log.length){h+=MS.log.map(b=>bub(b.t,b.me)).join('');foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}
    else{h+='<div style="text-align:center;opacity:.7;margin-top:30px">Sin mensajes nuevos de este contacto.<br>Te escribirá de nuevo mañana.</div>';foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}}
   else{const V=window.bbEv?window.bbEv.view():null;if(V){h+=V.h;foot=V.foot||'<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}}}
@@ -7054,16 +7061,16 @@ function openApp(){if(!window.bbPhoneOn||!bbPhoneOn())return;ui();if(!scr)return
 function closeApp(){MS.msgOpen=false;MS.view=0;if(scr)scr.style.display='none'}
 window.bbMsgOpen=openApp;
 function cancelPhone(){if(!active()){toast('No tienes una misión activa de este contacto');return}
- fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;MS.near=null;MS.hold=false;warn.style.display='none';MS.st='idle';
+ fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;MS.near=null;MS.hold=false;MS.chase=false;MS.chaseDone=false;alertEl.style.display='none';warn.style.display='none';MS.st='idle';
  MS.log=[{t:'No puedo continuar con la misión.',me:1}];ting();if(MS.msgOpen)draw();
  setTimeout(()=>{if(!MS.log)return;MS.log.push({t:REPL[Math.random()*REPL.length|0]});ting();if(MS.msgOpen)draw();toast('💬 Tu contacto te respondió')},1600)}
-function deliver(){if(MS.st!=='idle')return;MS.log=null;if(!CH.includes('m'))CH.push('m');MS.st='msg';MS.unread=true;ting();toast('💬 Nuevo mensaje · abre el teléfono (P) y pulsa 3');ui();if(MS.msgOpen)draw()}
+function deliver(){if(MS.st!=='idle')return;MS.log=null;MS.big=!!MS.nextBig;if(!CH.includes('m'))CH.push('m');MS.st='msg';MS.unread=true;ting();toast('💬 Nuevo mensaje · abre el teléfono (P) y pulsa 3');ui();if(MS.msgOpen)draw()}
 
 /* ---------- aceptar: buscar los dos puntos y trazar la ruta ---------- */
 function accept(){if(MS.st!=='msg')return;
- const A=pickSpot(pl.x,pl.z,420,null);if(!A){toast('📵 No encontré un punto para la misión');return}
- const B=pickSpot(A.x,A.z,520,A);if(!B){toast('📵 No encontré un punto para la misión');return}
- MS.A=A;MS.B=B;MS.qA=mkQuest(A,'Contacto sospechoso');MS.qB=mkQuest(B,'Cliente');MS.n1=null;MS.n2=null;MS.st='go1';MS.bagOn=false;
+ const A=pickSpot(pl.x,pl.z,MS.big?650:420,null,MS.big?1.4:1);if(!A){toast('📵 No encontré un punto para la misión');return}
+ const B=pickSpot(A.x,A.z,MS.big?1100:520,A,MS.big?2:1);if(!B){toast('📵 No encontré un punto para la misión');return}
+ MS.A=A;MS.B=B;MS.d0=Math.hypot(A.x-B.x,A.z-B.z);MS.chase=false;MS.chaseDone=false;MS.qA=mkQuest(A,'Contacto sospechoso');MS.qB=mkQuest(B,'Cliente');MS.n1=null;MS.n2=null;MS.st='go1';MS.bagOn=false;
  closeApp();try{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',key:'p'}))}catch(e){}
  if(window.bbMapRoute)bbMapRoute(MS.qA);ting();toast('📍 Misión aceptada · sigue la ruta roja hasta el ❓ ('+Math.round(A.len)+' m)')}
 
@@ -7077,7 +7084,7 @@ function release(n){if(!n)return;n.mis=0;try{n.m.elbows[1].remove(n.bag||bagP)}c
 function npcBag(n,on_){if(!n)return;if(!n.bag){n.bag=mkBag()}try{if(on_)n.m.elbows[1].add(n.bag);else n.m.elbows[1].remove(n.bag)}catch(e){}}
 function setBag(on_){MS.bagOn=on_;try{if(on_)elbows[1].add(bagP);else elbows[1].remove(bagP)}catch(e){}}
 function reset(msg){
- MS.hold=false;try{warn.style.display='none'}catch(e){}
+ MS.hold=false;MS.chase=false;MS.chaseDone=false;try{warn.style.display='none';alertEl.style.display='none'}catch(e){}
  fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);
  if(qs)qs.visible=false;MS.st='idle';MS.near=null;if(msg)toast(msg)}
 function fail(msg){reset(msg)}
@@ -7123,11 +7130,11 @@ function startTalk(){if(MS.dlg||!MS.near)return;
    ['Sospechoso','Psst... tú. Sí, tú. ¿Eres al que mandaron a recoger lo del mensaje?',SUS],
    ['Tú','Depende. ¿Quién pregunta?',YOU],
    ['Sospechoso','Nadie. Y eso es lo que nos conviene a los dos.',SUS],
-   ['Sospechoso','Tengo un paquete que tiene que llegar a mi cliente, al otro lado de la ciudad.',SUS],
+   ['Sospechoso',MS.big?'Esto es un paquete grande. Mi cliente está muy, muy lejos: tendrás que cruzar media isla.':'Tengo un paquete que tiene que llegar a mi cliente, al otro lado de la ciudad.',SUS],
    ['Sospechoso','Mira, toma esta bolsa. No la abras y no preguntes qué lleva.',SUS,()=>{npcBag(n,true);giveBag(n)}],
    ['Tú','¿Y si me paran los policías?',YOU],
    ['Sospechoso','Camina con calma y no llames la atención. Y ni se te ocurra quedarte con ella.',SUS],
-   ['Sospechoso','Te marqué el punto del cliente en el mapa. Te paga $200. Ahora vete.',SUS]
+   ['Sospechoso','Te marqué el punto del cliente en el mapa. Te paga $'+(MS.big?450:200)+'. Ahora vete.',SUS]
   ],()=>{npcBag(n,false);setBag(true);release(n);MS.n1=null;MS.st='go2';if(window.bbMapRoute)bbMapRoute(MS.qB);ting();toast('🛍️ Tienes la bolsa negra · llévala al cliente ❓ ('+Math.round(MS.B.len)+' m)')})}
  else if(MS.st==='go2'){const n=MS.n2;
   dlgStart([
@@ -7135,9 +7142,9 @@ function startTalk(){if(MS.dlg||!MS.near)return;
    ['Tú','Aquí tienes la bolsa. Fue un viaje largo.',YOU,()=>handBag(n)],
    ['Cliente','Perfecto, todo está en orden. Nadie te siguió, ¿verdad?',CLI],
    ['Tú','Que yo sepa, no.',YOU],
-   ['Cliente','Aquí tienes tus $200. Un placer hacer negocios contigo.',CLI,()=>cashFx(n)],
+   ['Cliente','Aquí tienes tus $'+(MS.big?450:200)+'. Un placer hacer negocios contigo.',CLI,()=>cashFx(n)],
    ['Cliente','Si surge otro trabajito, te escribo mañana. Mantén el teléfono cerca.',CLI]
-  ],()=>{cash+=200;bbSave();ting();toast('💵 +$200 · misión completada');npcBag(n,false);release(n);MS.n2=null;MS.st='idle';MS.near=null;if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false})}
+  ],()=>{const pay=MS.big?450:200;cash+=pay;bbSave();ting();toast('💵 +$'+pay+' · misión completada');MS.nextBig=!MS.big;MS.chase=false;MS.chaseDone=false;npcBag(n,false);release(n);MS.n2=null;MS.st='idle';MS.near=null;if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false})}
 }
 
 /* ---------- teclas ---------- */
@@ -7162,10 +7169,13 @@ function step(dt){
  if(dayT<MS.last-.5){MS.day++;MS.first=true;deliver()}MS.last=dayT;
  if(active()&&dead){hud.style.display='none';talkBtn.style.display='none';if(qs)qs.visible=false;MS.near=null;return}
  if(MS.dlg){MS.dlg.t+=dt;if(MS.dlg.t>MS.dlg.dur)dlgNext()}
- {const hs=active()&&cpStars()>=5;
+ {const hs=active()&&!MS.chase&&cpStars()>=5;
   if(hs&&!MS.hold){MS.hold=true;if(window.bbMapRoute)bbMapRoute(null);warn.style.display='block';toast('🚨 Misión en pausa: demasiadas estrellas')}
   else if(!hs&&MS.hold){MS.hold=false;warn.style.display='none';if(active()){if(window.bbMapRoute)bbMapRoute(MS.st==='go1'?MS.qA:MS.qB);toast('✅ Misión reactivada: continúa la entrega')}}
   if(MS.hold){if(qs)qs.visible=false;MS.near=null;talkBtn.style.display='none';hud.style.display='block';const t='<span style="color:#ff5252">🚨 Misión en pausa: más de 4 estrellas</span>';if(hud._h!==t){hud._h=t;hud.innerHTML=t}return}}
+ if(MS.st==='go2'&&MS.big&&MS.B){const dn=Math.hypot(pl.x-MS.B.x,pl.z-MS.B.z);
+  if(!MS.chase&&!MS.chaseDone&&MS.bagOn&&dn<=(MS.d0||600)*.5){MS.chase=true;bigAlert('🚨 LOS POLICÍAS SE HAN DADO CUENTA DE TU CARGAMENTO ¡HUYE!');if(!window.bbNoStars){cpHeat=5;cpHide=0;cpCall()}}
+  else if(MS.chase&&dn<=28)endChase()}
  if(!active()){talkBtn.style.display=MS.dlg&&touch?'block':'none';hud.style.display='none';if(qs)qs.visible=false;MS.near=null;return}
  const go1=MS.st==='go1',sp=go1?MS.A:MS.B,key=go1?'n1':'n2',n=ensure(sp,key,go1);
  if(n&&n.die&&!MS.dlg){fail('❌ Mataste al '+(go1?'sospechoso':'cliente')+': misión cancelada');return}
@@ -7175,7 +7185,7 @@ function step(dt){
  if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');
  talkBtn.style.display=((MS.near||MS.dlg)&&touch)?'block':'none';
  hud.style.display='block';
- {const h=(MS.bagOn?'🛍️ Bolsa negra<br>':'')+'📍 '+(go1?'Habla con el sospechoso ❓':'Entrega la bolsa al cliente ❓');if(hud._h!==h){hud._h=h;hud.innerHTML=h}}}
+ {const h=(MS.chase?'<span style="color:#ff5252">🚨 ¡Huye de la policía hasta el punto ❓!</span><br>':'')+(MS.bagOn?'🛍️ Bolsa negra<br>':'')+'📍 '+(go1?'Habla con el sospechoso ❓':'Entrega la bolsa al cliente ❓');if(hud._h!==h){hud._h=h;hud.innerHTML=h}}}
 let armT=0;
 function armedCheck(dt){armT-=dt;if(armT>0||dead||!window.copCrime)return;armT=.5;
  if(!gun)return;
