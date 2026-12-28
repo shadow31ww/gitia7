@@ -2620,9 +2620,9 @@ function hudIcon(kind,part){
  return HUD[key]=c.toDataURL()}
 const hudRow=(kind,val,per)=>{let h='';for(let i=0;i<10;i++){const v=val-i*per;h+=`<img class="hi" src="${hudIcon(kind,v>=per?2:v>=per/4?1:0)}" alt="">`}return h};
 function updateVitals(){
- const show=started&&!dead&&gameMode==='survival'&&$('start').hidden;
+ const show=started&&!dead&&(gameMode==='survival'||(window.bbMpOn&&window.bbMpOn()))&&$('start').hidden;
  $('vitals').hidden=!show;if(!show)return;
- const hearts=hudRow('heart',health,2),food=hudRow('food',hunger,1);
+ const hearts=hudRow('heart',health,2),food=gameMode==='survival'?hudRow('food',hunger,1):'';
  $('hearts').innerHTML=hearts;$('foodbar').innerHTML=food;
 }
 /* 3 bloques sin daño; desde el 4.º, medio corazón por cada bloque extra (el .01 evita errores de decimales) */
@@ -3694,7 +3694,7 @@ function frame(now){
  scene.fog.color.copy(scene.background);if(ST.gold)scene.fog.color.lerp(gFog,Math.max(0,Math.min(1,e*5)));mat.color.setScalar(.32+.68*k);dsm.color.setScalar(.32+.68*k);
  const left=Math.ceil((dayT<DF?DF-dayT:1-dayT)*CYC),lab=(dayT<DF?'Día ☀️ ':'Noche 🌙 ')+(left/60|0)+':'+String(left%60).padStart(2,'0');
  if($('clk').textContent!==lab)$('clk').textContent=lab;
- $('vitals').hidden=!(started&&!dead&&gameMode==='survival'&&$('start').hidden);
+ $('vitals').hidden=!(started&&!dead&&(gameMode==='survival'||(window.bbMpOn&&window.bbMpOn()))&&$('start').hidden);
  updChunks();pump(INTRO.on?14:started?3:8);eyeH+=((sneak?1.32:1.62)-eyeH)*Math.min(1,dt*14);cam.position.set(pl.x,pl.y+eyeH,pl.z);cam.rotation.set(pl.pitch,pl.yaw,hurtStep(dt));if(window.gtaStep)gtaStep(dt);if(INTRO.on)introCam(dt);idleStep(dt);updSky(th,e,k);
  townStep();WIND.value=performance.now()/1000;{const go=mpP||(started&&(!panelOpen||(window.bbKeep&&window.bbKeep()))&&!sleeping&&$('start').hidden&&$('wo').hidden),ndt=go?dt:0;leafStep(ndt);breezeStep(ndt,k);waterStep(ndt,e,k);fluidStep(ndt);lavaTex(ndt);sparkStep(ndt);fireflyStep(ndt,k);burnStep(ndt);animateFire(dt)}try{fxRefl()}catch(err){waterU.uPR.value=0;ren.clippingPlanes=[];console.error('reflejo',err)}
  if(rt&&(ST.cin||ST.gold||FXON())){const pp=ST.cin||ST.gold;if(ST.gold){goldU(e);qq.material=gm}else if(ST.cin){cinU(e);qq.material=qm}
@@ -10445,27 +10445,20 @@ function mpShot(g){if(!MP.entered||!g)return;const d=new THREE.Vector3();cam.get
  if(w&&w.rocket){send({t:'ev',k:'rk',o:[f(fx),f(fy),f(fz)],d:[+d.x.toFixed(3),+d.y.toFixed(3),+d.z.toFixed(3)]});return}
  let ex=fx,ey=fy,ez=fz;for(let s=0;s<120;s++){const nx=ex+d.x*.5,ny=ey+d.y*.5,nz=ez+d.z*.5;if(get(Math.floor(nx),Math.floor(ny),Math.floor(nz)))break;ex=nx;ey=ny;ez=nz}
  send({t:'ev',k:'sh',g,a:[f(fx),f(fy),f(fz)],b:[f(ex),f(ey),f(ez)]})}
-/* ===== vida en multijugador: los disparos de otros jugadores hacen daño ===== */
-const PV={hp:20,grace:0,regen:0,bar:null,was:false,killer:'',txt:0};
-function pvUI(){
- if(!PV.bar){PV.bar=document.createElement('div');PV.bar.style.cssText='position:fixed;left:14px;bottom:34px;z-index:21;width:min(210px,44vw);padding:3px;border-radius:10px;background:#000a;border:2px solid #fff5;pointer-events:none;display:none';
-  PV.bar.innerHTML='<div style="height:13px;border-radius:7px;background:#e53935;width:100%;transition:width .15s"></div><div style="font:800 12px system-ui;color:#fff;text-align:center;margin-top:2px"></div>'}
- if(!PV.bar.parentNode)document.body.append(PV.bar);
- const show=MP.entered&&!dead&&started;PV.bar.style.display=show?'block':'none';
- if(show){const f=PV.bar.firstChild,t=PV.bar.lastChild,w=Math.max(0,PV.hp/20*100).toFixed(0)+'%',s='❤ '+Math.ceil(PV.hp)+' / 20';
-  if(f.style.width!==w)f.style.width=w;f.style.background=PV.hp<7?'#ff7043':'#e53935';if(t.textContent!==s)t.textContent=s}}
+/* ===== vida en multijugador: los mismos corazones del juego; los disparos de otros jugadores hacen daño ===== */
+const PV={grace:0,regen:0,was:false,init:false};
 function pvDamage(n,why,byName){
  if(!MP.entered||dead||window.bbGhost||PV.grace>0||n<=0)return;
- PV.hp=Math.max(0,PV.hp-n);PV.regen=7;hurtFx(Math.min(8,n));
- if(PV.hp<=0){PV.killer=byName||why||'';const msg=byName?'☠ fue abatido por '+byName:'☠ murió por '+(why||'daño');
-  try{send({t:'chat',m:msg})}catch(e){}die('jugador')}}
-function pvHit(dm,p,sid){const r=MP.rem.get(sid),head=(p.y-pl.y)>1.5;pvDamage(Math.max(1,Math.round(dm*(head?2:1))),'disparo',r?r.name:'otro jugador')}
+ health=Math.max(0,health-n);PV.regen=10;hurtFx(Math.min(8,n));updateVitals();
+ if(health<=0){const msg=byName?'☠ fue abatido por '+byName:'☠ murió por '+(why||'daño');try{send({t:'chat',m:msg})}catch(e){}die('jugador')}}
+function pvHit(dm,p,sid){const r=MP.rem.get(sid);pvDamage(Math.max(1,Math.round(dm)),'disparo',r?r.name:'otro jugador')}
 window.bbMpDmg=(n,from,why)=>pvDamage(n,why||'daño',null);
 function pvStep(dt){
- if(dead){PV.was=true}else if(PV.was){PV.was=false;PV.hp=20;PV.grace=3;PV.regen=0}
+ if(MP.entered&&!PV.init){PV.init=true;health=Math.max(1,Math.min(20,health||20));try{updateVitals()}catch(e){}}
+ if(!MP.entered)PV.init=false;
+ if(dead){PV.was=true}else if(PV.was){PV.was=false;PV.grace=3;PV.regen=0}
  PV.grace=Math.max(0,PV.grace-dt);
- if(!dead&&PV.hp<20){PV.regen-=dt;if(PV.regen<=0){PV.hp=Math.min(20,PV.hp+1);PV.regen=1.2}}
- pvUI()}
+ if(MP.entered&&!dead&&health<20){PV.regen-=dt;if(PV.regen<=0){health=Math.min(20,health+1);PV.regen=5;try{updateVitals()}catch(e){}}}}
 /* ===== subirse a un helicóptero ajeno, aeronaves estacionadas visibles para todos ===== */
 const SEATS=[[.42,-.40,1.35],[-.42,-.40,1.35],[.42,-.40,.35],[-.42,-.40,.35]],SEAT_PL=[0,.30,.35],SEAT_SKI=[0,-.02,-.30];
 let PSG=null;window.bbPsg=()=>!!PSG;
@@ -10516,8 +10509,10 @@ function mpBottle(){const b=bzPr[bzPr.length-1];if(!b||b.rem)return;const f=n=>+
 /* disparo que acierta a otro jugador: él siente el impacto y todos lo ven */
 window.bbHitRemote=(p,d,dmg)=>{if(!MP.entered)return false;for(const r of MP.rem.values()){const o=r.o;if(!o||!o.m.g.visible||r.ps||((r.fl|0)&64)||(r.c&&!r.c.p))continue;
   if(Math.abs(p.x-r.sx)<.55&&Math.abs(p.z-r.sz)<.55&&p.y>r.sy&&p.y<r.sy+2){const f=n=>+n.toFixed(2);try{window.bbHitReact&&bbHitReact(o,p,d,dmg)}catch(e){}
-   send({t:'ev',k:'ht',to:r.id,p:[f(p.x),f(p.y),f(p.z)],d:[f(d.x),f(d.z)],dm:dmg});noise(.12,.05,900);return true}}return false};
-{const sh0=shoot;shoot=function(){const g=gun;sh0.apply(this,arguments);try{mpShot(g)}catch(e){}}}
+   MP.hs=MP.hs||new Map();if(MP.hs.get(r.id)===MP.sn)return true;MP.hs.set(r.id,MP.sn);
+   let dm=dmg;if(gun===3){dm=Math.hypot(p.x-pl.x,p.z-pl.z)<=9?4:2}
+   send({t:'ev',k:'ht',to:r.id,p:[f(p.x),f(p.y),f(p.z)],d:[f(d.x),f(d.z)],dm});noise(.12,.05,900);return true}}return false};
+{const sh0=shoot;shoot=function(){const g=gun;MP.sn=(MP.sn||0)+1;sh0.apply(this,arguments);try{mpShot(g)}catch(e){}}}
 window.bbOnBoom=(x,y,z)=>{if(MP.entered)send({t:'ev',k:'bm',p:[+x.toFixed(1),+y.toFixed(1),+z.toFixed(1)]})};
 /* ----- bucle ----- */
 const g0=window.gtaStep;
