@@ -242,6 +242,13 @@ wss.on('connection', (ws) => {
       } else if (k === 'ht') {
         const p = v3(m.p);
         if (p && Array.isArray(m.d) && m.d.length === 2) out = { t: 'ev', id: me.id, k, to: m.to | 0, p, d: [num(m.d[0], -1.01, 1.01), num(m.d[1], -1.01, 1.01)], dm: num(m.dm, 0, 60, 4) };
+      } else if (k === 'fm') {
+        // fila de NPC en zigzag: el que la pone la muestra a todos
+        if (!m.v) out = { t: 'ev', id: me.id, k, v: 0 };
+        else {
+          const p = v3(m.p);
+          if (p && Array.isArray(m.d) && m.d.length === 2) out = { t: 'ev', id: me.id, k, v: 1, p, d: [num(m.d[0], -1.01, 1.01), num(m.d[1], -1.01, 1.01)] };
+        }
       } else if (k === 'gl') {
         // bloqueo de misiones especiales (g = regalo, s = crucero): solo un jugador a la vez por tipo
         const key = m.m === 's' ? 's' : 'g';
