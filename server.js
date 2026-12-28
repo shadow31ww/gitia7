@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('ok');
+    res.end('ok · servidor v4 (apariencia, helicóptero compartido, C-4)');
     return;
   }
   if (url === '/' || url === '/index.html') {
@@ -159,7 +159,7 @@ wss.on('connection', (ws) => {
       }
       if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
-      send(ws, { t: 'welcome', id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod });
+      send(ws, { t: 'welcome', v: 4, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod });
       broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col, lk: me.lk } }, me.id);
       return;
     }
