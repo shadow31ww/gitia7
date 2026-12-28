@@ -902,6 +902,48 @@ const razeBand=(x0,z0,x1,z1,inside)=>{
      AIRF.push({cx:cen[0]+.5,cz:cen[1]+.5,dx:beach[0]+.5,dz:beach[1]+.5,fx:sx,fz:sz,spots:spots.map(p=>[p[0]+.5,p[1]+.5]),rw:[rwa[0],rwa[1],rwb[0],rwb[1]]});
      done=true}}}
  }
+
+ /* ===== crucero en medio del océano, lo más lejos posible de las islas ===== */
+ window.bbShip=null;
+ {
+  let best=null,bs=-1e9;
+  for(let cx=80;cx<W-80;cx+=16)for(let cz=60;cz<D-60;cz+=16){
+   const c=-sd(cx,cz);if(c<=bs||c<40)continue;
+   let ok=true;for(const [dx,dz] of [[-62,-15],[62,-15],[-62,15],[62,15],[0,-15],[0,15],[-62,0],[62,0]])if(sd(cx+dx,cz+dz)>-25){ok=false;break}
+   if(ok&&get(cx,G,cz)===WATER){bs=c;best=[cx,cz]}}
+  if(best){
+   const [cx,cz]=best,x0=cx-60,z0=cz-13,Sx=(u,v,y,id)=>set(x0+u,y,z0+v,id);
+   const hw=u=>u<22?13*Math.sqrt(Math.max(0,u)/22):u>108?13*(1-(u-108)/11*.35):13,
+    ins=(u,v)=>u>=0&&u<120&&v>=0&&v<26&&Math.abs(v-12.5)<=hw(u);
+   for(let u=0;u<120;u++)for(let v=0;v<26;v++){if(!ins(u,v))continue;
+    const edge=!ins(u-1,v)||!ins(u+1,v)||!ins(u,v-1)||!ins(u,v+1);
+    for(let y=G-5;y<G;y++)Sx(u,v,y,y===G-1?98:95);
+    Sx(u,v,G,7);for(let y=G+1;y<=G+14;y++)Sx(u,v,y,0);
+    if(edge)Sx(u,v,G+1,25)}
+   const room=(u0,u1,v0,v1,y0,y1,ry,doors)=>{
+    for(let u=u0;u<=u1;u++)for(let v=v0;v<=v1;v++){
+     const per=u===u0||u===u1||v===v0||v===v1,corner=(u===u0||u===u1)&&(v===v0||v===v1);
+     for(let y=y0;y<=y1;y++){if(per)Sx(u,v,y,(y>=y0+1&&y<=y0+2&&(u+v)%3===0&&!corner)?16:98);else Sx(u,v,y,0)}
+     Sx(u,v,ry,7)}
+    for(const [du,dv] of doors)for(let y=y0;y<=y0+2;y++)Sx(du,dv,y,0)};
+   const dr=[];for(const v of [11,12,13]){dr.push([26,v],[96,v])}
+   room(26,96,4,21,G+1,G+5,G+6,dr);
+   for(let u=26;u<=96;u++)for(const v of [4,21])Sx(u,v,G+7,25);
+   room(38,84,7,18,G+7,G+10,G+11,[]);
+   for(let u=58;u<=64;u++)for(let v=10;v<=15;v++)for(let y=G+12;y<=G+17;y++)Sx(u,v,y,y===G+16?98:95);
+   for(let u=100;u<=117;u++)for(let v=4;v<=21;v++)Sx(u,v,G,(u===100||u===117||v===4||v===21)?7:91);
+   for(let u=104;u<=113;u++){Sx(u,9,G,98);Sx(u,16,G,98)}for(let v=9;v<=16;v++){Sx(108,v,G,98);Sx(109,v,G,98)}
+   const conts=[];
+   const cont=(u0,v0,col,cargo)=>{
+    for(let u=u0;u<u0+8;u++)for(let v=v0;v<v0+4;v++)for(let y=G+1;y<=G+3;y++)Sx(u,v,y,col);
+    for(let u=u0+1;u<=u0+6;u++)for(let v=v0+1;v<=v0+2;v++)for(let y=G+1;y<=G+2;y++)Sx(u,v,y,0);
+    const d=[];for(let v=v0+1;v<=v0+2;v++)for(let y=G+1;y<=G+2;y++){Sx(u0+7,v,y,95);d.push([x0+u0+7,y,z0+v])}
+    conts.push({d,door:[x0+u0+8,z0+v0+2],b:[x0+u0+1,x0+u0+7,z0+v0+1,z0+v0+3],cargo:!!cargo,open:false})};
+   cont(14,11,103,true);cont(12,4,99);cont(12,18,100);cont(100,0,101);cont(100,22,102);
+   const sp=[[90,9.5],[90,11.5],[90,13.5],[90,15.5],[92,10.5],[92,12.5],[92,14.5],[94,10],[94,12.5],[94,15]].map(a=>[x0+a[0],z0+a[1]]);
+   window.bbShip={cx:cx+.5,cz:cz+.5,x0,z0,pad:[x0+108.5,z0+12.5],boss:[x0+98.5,z0+12.5],sp,conts};
+  }
+ }
 }
 /* aparecer en la playa sur mirando a la ciudad */
 function citySpawn(home){if(W>BIG&&home&&HOME){if(isBed(get(HOME.bx,HOME.by,HOME.bz))){pl.x=HOME.sx;pl.y=HOME.sy;pl.z=HOME.sz;pl.yaw=-Math.PI/2;pl.pitch=.05;pl.vx=pl.vy=pl.vz=0;toast('🛏️ Despertaste en tu casa');return}toast('Tu cama ya no está: reapareces en la rotonda')}if(W>BIG){pl.x=966.5;pl.z=365.5;pl.y=colH(966,365)+1.01;pl.yaw=0;pl.pitch=.12;pl.vx=pl.vy=pl.vz=0;return}let z=W/2;const x=W/2+3;while(z<D-20&&colH(x,z+14)>=11&&get(x,11,z+14)!==WATER)z++;
@@ -2620,7 +2662,7 @@ function hudIcon(kind,part){
  return HUD[key]=c.toDataURL()}
 const hudRow=(kind,val,per)=>{let h='';for(let i=0;i<10;i++){const v=val-i*per;h+=`<img class="hi" src="${hudIcon(kind,v>=per?2:v>=per/4?1:0)}" alt="">`}return h};
 function updateVitals(){
- const show=started&&!dead&&(gameMode==='survival'||(window.bbMpOn&&window.bbMpOn()))&&$('start').hidden;
+ const show=started&&!dead&&(gameMode==='survival'||window.bbHpOn||(window.bbMpOn&&window.bbMpOn()))&&$('start').hidden;
  $('vitals').hidden=!show;if(!show)return;
  const hearts=hudRow('heart',health,2),food=gameMode==='survival'?hudRow('food',hunger,1):'';
  $('hearts').innerHTML=hearts;$('foodbar').innerHTML=food;
@@ -2647,7 +2689,7 @@ function applyDamage(n,source){
  updateVitals();
 }
 /* muerte: el mundo se pausa hasta elegir Reaparecer o Volver al menú */
-const DEATH_MSG={'caída':'Caíste desde muy alto','hambre':'Moriste de hambre','el vacío':'Caíste al vacío','lava':'Intentaste nadar en lava','fuego':'Te quemaste vivo','auto':'Te atropelló un auto','choque':'Moriste en un choque brutal','una explosión':'Moriste en una explosión','policía':'La policía te abatió','ballena':'Chocaste con una ballena','aplastado':'Una ballena te aplastó','jugador':'Otro jugador te abatió'};
+const DEATH_MSG={'caída':'Caíste desde muy alto','hambre':'Moriste de hambre','el vacío':'Caíste al vacío','lava':'Intentaste nadar en lava','fuego':'Te quemaste vivo','auto':'Te atropelló un auto','choque':'Moriste en un choque brutal','una explosión':'Moriste en una explosión','policía':'La policía te abatió','ballena':'Chocaste con una ballena','aplastado':'Una ballena te aplastó','jugador':'Otro jugador te abatió','maleantes':'Los maleantes te abatieron','los maleantes':'Los maleantes te abatieron'};
 let dead=false,deathCause='',deathWait=0;
 /* al morir cae todo el inventario donde estabas; esos objetos duran 10 minutos */
 const DEATH_LIFE=600;
@@ -2665,7 +2707,7 @@ function die(cause){
 function closeDeath(){if(window.bbUnwasted)bbUnwasted();dead=false;clearTimeout(deathWait);$('death').hidden=true;hurtT=0;$('hurtfx').style.opacity=0}
 function respawn(){
  if(!dead)return;closeDeath();if(window.copClear)copClear();spawn();if(CITY){citySpawn(true);if(window.giveCar)giveCar(true)}pl.vx=pl.vy=pl.vz=0;fallStartY=null;
- health=20;hunger=Math.max(4,hunger);hungerTimer=starvationTimer=regenTimer=damageCooldown=0;
+ health=20;try{if(window.bbShipRespawn)window.bbShipRespawn()}catch(e){console.error(e)}hunger=Math.max(4,hunger);hungerTimer=starvationTimer=regenTimer=damageCooldown=0;
  panelOpen=false;updateVitals();hb();save();lock()}
 /* el lodo se seca en el inventario tras 1 día de juego (por pila, contador propio) */
 function mudTick(dt){
@@ -3694,7 +3736,7 @@ function frame(now){
  scene.fog.color.copy(scene.background);if(ST.gold)scene.fog.color.lerp(gFog,Math.max(0,Math.min(1,e*5)));mat.color.setScalar(.32+.68*k);dsm.color.setScalar(.32+.68*k);
  const left=Math.ceil((dayT<DF?DF-dayT:1-dayT)*CYC),lab=(dayT<DF?'Día ☀️ ':'Noche 🌙 ')+(left/60|0)+':'+String(left%60).padStart(2,'0');
  if($('clk').textContent!==lab)$('clk').textContent=lab;
- $('vitals').hidden=!(started&&!dead&&(gameMode==='survival'||(window.bbMpOn&&window.bbMpOn()))&&$('start').hidden);
+ $('vitals').hidden=!(started&&!dead&&(gameMode==='survival'||window.bbHpOn||(window.bbMpOn&&window.bbMpOn()))&&$('start').hidden);
  updChunks();pump(INTRO.on?14:started?3:8);eyeH+=((sneak?1.32:1.62)-eyeH)*Math.min(1,dt*14);cam.position.set(pl.x,pl.y+eyeH,pl.z);cam.rotation.set(pl.pitch,pl.yaw,hurtStep(dt));if(window.gtaStep)gtaStep(dt);if(INTRO.on)introCam(dt);idleStep(dt);updSky(th,e,k);
  townStep();WIND.value=performance.now()/1000;{const go=mpP||(started&&(!panelOpen||(window.bbKeep&&window.bbKeep()))&&!sleeping&&$('start').hidden&&$('wo').hidden),ndt=go?dt:0;leafStep(ndt);breezeStep(ndt,k);waterStep(ndt,e,k);fluidStep(ndt);lavaTex(ndt);sparkStep(ndt);fireflyStep(ndt,k);burnStep(ndt);animateFire(dt)}try{fxRefl()}catch(err){waterU.uPR.value=0;ren.clippingPlanes=[];console.error('reflejo',err)}
  if(rt&&(ST.cin||ST.gold||FXON())){const pp=ST.cin||ST.gold;if(ST.gold){goldU(e);qq.material=gm}else if(ST.cin){cinU(e);qq.material=qm}
@@ -5505,7 +5547,7 @@ function cpWitness(x,z,range){const ty=pl.y+1.2;
 /* avisan por radio: los agentes cercanos te buscan y llegan las patrullas */
 function cpCall(){for(const o of SHP)if(o.cop&&!o.die&&Math.hypot(o.x-pl.x,o.z-pl.z)<90)o.alert=Math.max(o.alert||0,30);cpCars()}
 function copCrime(k,x,z,force){
- if(window.bbNoCrime||window.bbNoStars||!CITY||!started||dead)return;const q=CRIME[k];if(!q||cpCool[k]>0)return;
+ if(window.bbNoCrime||window.bbNoStars||window.bbShipSafe||!CITY||!started||dead)return;const q=CRIME[k];if(!q||cpCool[k]>0)return;
  if(x===undefined){x=pl.x;z=pl.z}
  if(!force&&!cpWitness(x,z,k==='shot'?60:48))return;
  cpCool[k]=k==='shot'?2:1.2;
@@ -6985,7 +7027,7 @@ const txG0=window.gtaStep;window.gtaStep=dt=>{const r=txG0(dt);try{txStep(dt)}ca
 (()=>{
 const MS={cnt:(()=>{try{return +localStorage.getItem('bbMsCnt')||0}catch(e){return 0}})(),st:'idle',day:0,last:dayT,t:0,first:false,A:null,B:null,n1:null,n2:null,bagOn:false,dlg:null,unread:false,msgOpen:false,qA:null,qB:null,near:null,enterT:0};
 const inCity=()=>CITY&&started&&$('start').hidden&&$('wo').hidden&&!(window.bbStoryOn&&window.bbStoryOn());
-const active=()=>MS.st==='go1'||MS.st==='go2'||MS.st==='go3'||MS.st==='go4';
+const active=()=>MS.st==='go1'||MS.st==='go2'||MS.st==='go3'||MS.st==='go4'||MS.st==='go5';
 const mkBag=()=>{const g=new THREE.Group(),m=new THREE.MeshLambertMaterial({color:0x0b0b0b}),b=new THREE.Mesh(new THREE.BoxGeometry(.24,.28,.14),m),h=new THREE.Mesh(new THREE.BoxGeometry(.12,.06,.03),new THREE.MeshLambertMaterial({color:0x2a2a2a}));h.position.y=.17;g.add(b,h);g.position.set(0,-.42,.1);return g};
 const bagP=mkBag();
 const hud=document.createElement('div');hud.style.cssText='position:fixed;right:14px;top:44px;z-index:21;display:none;max-width:60vw;padding:5px 10px;border-radius:10px;background:rgba(0,0,0,.62);border:1px solid #ffd23d;color:#fff;font:700 13px system-ui;text-align:right;pointer-events:none;text-shadow:0 1px 3px #000';document.body.append(hud);
@@ -7030,7 +7072,7 @@ function ui(){const ph=document.getElementById('bbPhone');if(!ph)return;
  if(dot)dot.style.display=(MS.unread||(window.bbEv&&window.bbEv.unread))?'block':'none'}
 const CH=[];
 const chatTitle=k=>k==='m'?'❓ Número desconocido':'🎉 Evento especial';
-const chatPrev=k=>k==='m'?(MS.st==='msg'?(MS.gift?'¡Feliz Navidad! Tengo un regalo para ti…':MS.big?'Tengo un paquete más grande para ti…':'Oye, soy yo. Tengo un trabajito para ti…'):active()?(MS.gift?giftTxt().slice(0,60)+'…':MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓':'Ya tienes la bolsa. Llévala al cliente'):(MS.log&&MS.log.length?MS.log[MS.log.length-1].t:'Sin mensajes nuevos')):(window.bbEv?window.bbEv.prev():'');
+const chatPrev=k=>k==='m'?(MS.st==='msg'?(MS.ship?'Tengo un trabajo enorme para ti…':MS.gift?'¡Feliz Navidad! Tengo un regalo para ti…':MS.big?'Tengo un paquete más grande para ti…':'Oye, soy yo. Tengo un trabajito para ti…'):active()?(MS.ship?shipTxt().slice(0,60)+'…':MS.gift?giftTxt().slice(0,60)+'…':MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓':'Ya tienes la bolsa. Llévala al cliente'):(MS.log&&MS.log.length?MS.log[MS.log.length-1].t:'Sin mensajes nuevos')):(window.bbEv?window.bbEv.prev():'');
 const chatUnread=k=>k==='m'?!!MS.unread:!!(window.bbEv&&window.bbEv.unread);
 window.bbChatAdd=k=>{if(!CH.includes(k))CH.push(k);if(MS.msgOpen)draw()};
 window.bbMsgRedraw=()=>{if(MS.msgOpen)draw()};
@@ -7048,9 +7090,9 @@ function draw(){ui();if(!scr)return;
   if(CH.length)foot='<div style="text-align:center;opacity:.8">Pulsa '+(CH.length>1?'1-'+CH.length:'1')+' para abrir un chat · Esc: volver</div>'}
  else{const k=CH[MS.view-1];h=hd('← '+chatTitle(k));
   if(k==='m'){
-   if(MS.st==='msg'){h+=(MS.gift?bub('¡Feliz Navidad! 🎄 Tengo un encargo muy especial: un regalo para los muchachos de la comisaría.')+bub('Solo tienes que dejarlo en la recepción. Pagan <b>$500</b>. ¿Te animas?'):MS.big?bub('Hola otra vez. Esta vez es un paquete más grande y delicado: recógelo en el punto ❓ y llévaselo a mi cliente.')+bub('El viaje es <b>mucho más largo</b>, pero pagan <b>$450</b>. Mantén la cabeza fría. ¿Te animas?'):bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Es un camino largo, pero pagan <b>$200</b>. ¿Te animas?'));
+   if(MS.st==='msg'){h+=(MS.ship?bub('Escucha bien, esto es enorme. Hay un crucero en medio del océano y a bordo hay un hombre muy importante.')+bub('Toma un helicóptero del aeródromo y vuela hasta allá. El viaje es largo y peligroso, pero pagan <b>$700</b>. ¿Te animas?'):MS.gift?bub('¡Feliz Navidad! 🎄 Tengo un encargo muy especial: un regalo para los muchachos de la comisaría.')+bub('Solo tienes que dejarlo en la recepción. Pagan <b>$500</b>. ¿Te animas?'):MS.big?bub('Hola otra vez. Esta vez es un paquete más grande y delicado: recógelo en el punto ❓ y llévaselo a mi cliente.')+bub('El viaje es <b>mucho más largo</b>, pero pagan <b>$450</b>. Mantén la cabeza fría. ¿Te animas?'):bub('Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Es un camino largo, pero pagan <b>$200</b>. ¿Te animas?'));
     foot='<button id="msOk" style="width:100%;padding:7px;border-radius:9px;border:0;background:#43a047;color:#fff;font:800 11px system-ui">✅ Aceptar (Enter)</button>'}
-   else if(active()){h+=bub(MS.gift?'¡Feliz Navidad! Tengo un encargo especial: un regalo para la comisaría. Pagan $500.':MS.big?'Hola otra vez. Esta vez es un paquete más grande y delicado. Pagan $450, pero el viaje es mucho más largo.':'Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Va, acepto.',1)+bub(MS.gift?giftTxt():MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto. No le hagas nada.':'Ya tienes la bolsa. Llévala al cliente, sigue la ruta roja ❓.');foot='<button id="msCancel" style="width:100%;padding:6px;border-radius:9px;border:0;background:#b71c1c;color:#fff;font:800 10px system-ui">🗑️ Cancelar misión (Borrar / Supr)</button><div style="text-align:center;opacity:.7;margin-top:3px">Esc: volver a los chats</div>'}
+   else if(active()){h+=bub(MS.ship?'Hay un crucero en medio del océano con un hombre muy importante. Toma un helicóptero del aeródromo. Pagan $700.':MS.gift?'¡Feliz Navidad! Tengo un encargo especial: un regalo para la comisaría. Pagan $500.':MS.big?'Hola otra vez. Esta vez es un paquete más grande y delicado. Pagan $450, pero el viaje es mucho más largo.':'Oye, soy yo. Tengo un trabajito para ti: recoge un paquete en el punto ❓ y llévaselo a mi cliente.')+bub('Va, acepto.',1)+bub(MS.ship?shipTxt():MS.gift?giftTxt():MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto. No le hagas nada.':'Ya tienes la bolsa. Llévala al cliente, sigue la ruta roja ❓.');foot='<button id="msCancel" style="width:100%;padding:6px;border-radius:9px;border:0;background:#b71c1c;color:#fff;font:800 10px system-ui">🗑️ Cancelar misión (Borrar / Supr)</button><div style="text-align:center;opacity:.7;margin-top:3px">Esc: volver a los chats</div>'}
    else if(MS.log&&MS.log.length){h+=MS.log.map(b=>bub(b.t,b.me)).join('');foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}
    else{h+='<div style="text-align:center;opacity:.7;margin-top:30px">Sin mensajes nuevos de este contacto.<br>Te escribirá de nuevo mañana.</div>';foot='<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}}
   else{const V=window.bbEv?window.bbEv.view():null;if(V){h+=V.h;foot=V.foot||'<div style="text-align:center;opacity:.7">Esc: volver a los chats</div>'}}}
@@ -7061,17 +7103,18 @@ function openApp(){if(!window.bbPhoneOn||!bbPhoneOn())return;ui();if(!scr)return
 function closeApp(){MS.msgOpen=false;MS.view=0;if(scr)scr.style.display='none'}
 window.bbMsgOpen=openApp;
 function cancelPhone(){if(!active()){toast('No tienes una misión activa de este contacto');return}
- giftCleanup();giftRelease();fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;MS.near=null;MS.hold=false;MS.chase=false;MS.chaseDone=false;alertEl.style.display='none';warn.style.display='none';MS.st='idle';
+ shipCleanup();giftCleanup();giftRelease();fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false;MS.near=null;MS.hold=false;MS.chase=false;MS.chaseDone=false;alertEl.style.display='none';warn.style.display='none';MS.st='idle';
  MS.log=[{t:'No puedo continuar con la misión.',me:1}];ting();if(MS.msgOpen)draw();
  setTimeout(()=>{if(!MS.log)return;MS.log.push({t:REPL[Math.random()*REPL.length|0]});ting();if(MS.msgOpen)draw();toast('💬 Tu contacto te respondió')},1600)}
-function deliver(){if(MS.st!=='idle')return;MS.log=null;{const k=MS.forceGift?'g':kindOf(MS.cnt||0);MS.forced=!!MS.forceGift;MS.forceGift=false;MS.big=k==='b';MS.gift=k==='g'}if(!CH.includes('m'))CH.push('m');MS.st='msg';MS.unread=true;ting();toast('💬 Nuevo mensaje · abre el teléfono (P) y pulsa 3');ui();if(MS.msgOpen)draw()}
+function deliver(){if(MS.st!=='idle')return;MS.log=null;{const k=MS.force||kindOf(MS.cnt||0);MS.forced=!!MS.force;MS.force=null;MS.big=k==='b';MS.gift=k==='g';MS.ship=k==='s'}if(!CH.includes('m'))CH.push('m');MS.st='msg';MS.unread=true;ting();toast('💬 Nuevo mensaje · abre el teléfono (P) y pulsa 3');ui();if(MS.msgOpen)draw()}
 
 /* ---------- aceptar: buscar los dos puntos y trazar la ruta ---------- */
 function accept(){if(MS.st!=='msg')return;
- if(MS.gift&&!MS.lockOk&&window.bbMpOn&&window.bbMpOn()){if(MS.lockWait)return;MS.lockWait=true;try{window.bbMpSend({t:'ev',k:'gl',a:1})}catch(e){MS.lockWait=false;return}setTimeout(()=>{if(MS.lockWait){MS.lockWait=false;toast('📵 Sin respuesta del servidor, inténtalo otra vez')}},4000);return}
- const A=pickSpot(pl.x,pl.z,MS.gift?350:MS.big?650:420,null,MS.big?1.4:1);if(!A){toast('📵 No encontré un punto para la misión');giftRelease();return}
- const B=MS.gift?giftStation(A):pickSpot(A.x,A.z,MS.big?1100:520,A,MS.big?2:1);if(!B){toast(MS.gift?'📵 No hay comisaría en este mundo':'📵 No encontré un punto para la misión');giftRelease();return}
- MS.A=A;MS.B=B;MS.d0=Math.hypot(A.x-B.x,A.z-B.z);MS.chase=false;MS.chaseDone=false;MS.qA=mkQuest(A,'Contacto sospechoso');MS.qB=mkQuest(B,'Cliente');MS.n1=null;MS.n2=null;MS.st='go1';MS.bagOn=false;if(MS.gift){MS.ps=B.ps;MS.qB=mkQuest(B,'Comisaría');MS.qB.e='🚔'}
+ if((MS.gift||MS.ship)&&!MS.lockOk&&window.bbMpOn&&window.bbMpOn()){if(MS.lockWait)return;MS.lockWait=true;try{window.bbMpSend({t:'ev',k:'gl',a:1,m:MS.ship?'s':'g'})}catch(e){MS.lockWait=false;return}setTimeout(()=>{if(MS.lockWait){MS.lockWait=false;toast('📵 Sin respuesta del servidor, inténtalo otra vez')}},4000);return}
+ if(MS.ship&&(!window.bbShip||!AIRF.length)){toast('📵 Este mundo no tiene crucero o aeródromo');giftRelease();return}
+ const A=MS.ship?pickRemote():pickSpot(pl.x,pl.z,MS.gift?350:MS.big?650:420,null,MS.big?1.4:1);if(!A){toast('📵 No encontré un punto para la misión');giftRelease();return}
+ const B=MS.ship?shipTarget():MS.gift?giftStation(A):pickSpot(A.x,A.z,MS.big?1100:520,A,MS.big?2:1);if(!B){toast(MS.gift?'📵 No hay comisaría en este mundo':'📵 No encontré un punto para la misión');giftRelease();return}
+ MS.A=A;MS.B=B;MS.d0=Math.hypot(A.x-B.x,A.z-B.z);MS.chase=false;MS.chaseDone=false;MS.qA=mkQuest(A,'Contacto sospechoso');MS.qB=mkQuest(B,'Cliente');MS.n1=null;MS.n2=null;MS.st='go1';MS.bagOn=false;if(MS.gift){MS.ps=B.ps;MS.qB=mkQuest(B,'Comisaría');MS.qB.e='🚔'}if(MS.ship)shipInit();
  closeApp();try{window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyP',key:'p'}))}catch(e){}
  if(window.bbMapRoute)bbMapRoute(MS.qA);ting();toast('📍 Misión aceptada · sigue la ruta roja hasta el ❓ ('+Math.round(A.len)+' m)')}
 
@@ -7085,7 +7128,7 @@ function release(n){if(!n)return;n.mis=0;try{n.m.elbows[1].remove(n.bag||bagP)}c
 function npcBag(n,on_){if(!n)return;if(!n.bag){n.bag=mkBag()}try{if(on_)n.m.elbows[1].add(n.bag);else n.m.elbows[1].remove(n.bag)}catch(e){}}
 function setBag(on_){MS.bagOn=on_;try{if(on_)elbows[1].add(bagP);else elbows[1].remove(bagP)}catch(e){}}
 function reset(msg){
- giftCleanup();giftRelease();MS.hold=false;MS.chase=false;MS.chaseDone=false;try{warn.style.display='none';alertEl.style.display='none'}catch(e){}
+ shipCleanup();giftCleanup();giftRelease();MS.hold=false;MS.chase=false;MS.chaseDone=false;try{warn.style.display='none';alertEl.style.display='none'}catch(e){}
  fxClear();release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;sub.style.display='none';if(window.bbMapRoute)bbMapRoute(null);
  if(qs)qs.visible=false;MS.st='idle';MS.near=null;if(msg)toast(msg)}
 function fail(msg){reset(msg)}
@@ -7126,6 +7169,7 @@ function dlgNext(){const d=MS.dlg;if(!d)return;d.i++;
  const l=d.lines[d.i];if(l[3])l[3]();d.t=0;d.dur=2.1+l[1].length*.05;
  sub.innerHTML='<div style="font-size:.52em;letter-spacing:.08em;margin-bottom:4px;color:'+l[2]+'">'+l[0].toUpperCase()+'</div>'+l[1]+'<div style="font-size:.38em;opacity:.55;margin-top:6px">'+(touch?'Toca para continuar':'E / Enter: continuar')+'</div>';sub.style.display='block'}
 function startTalk(){if(MS.dlg||!MS.near)return;
+ if(MS.ship){shipTalk();return}
  if(MS.gift){giftTalk();return}
  if(MS.st==='go1'){const n=MS.n1;
   dlgStart([
@@ -7152,10 +7196,20 @@ function startTalk(){if(MS.dlg||!MS.near)return;
 
 /* ---------- misión 3: regalo de Navidad para la comisaría ---------- */
 const cntInc=()=>{if(MS.forced){MS.forced=false;return}MS.cnt=(MS.cnt||0)+1;try{localStorage.setItem('bbMsCnt',String(MS.cnt))}catch(e){}};
-const COP='#90caf9',kindOf=c=>c===2?'g':c<2?(c?'b':'n'):((c-3)%2===0?'n':'b');
-const mkGift=()=>{const g=new THREE.Group(),r=new THREE.MeshLambertMaterial({color:0xc62828}),gr=new THREE.MeshLambertMaterial({color:0x2e7d32}),go=new THREE.MeshLambertMaterial({color:0xffd54f});
- g.add(new THREE.Mesh(new THREE.BoxGeometry(.3,.26,.3),r));g.add(new THREE.Mesh(new THREE.BoxGeometry(.315,.27,.07),gr));g.add(new THREE.Mesh(new THREE.BoxGeometry(.07,.27,.315),gr));
- const b=new THREE.Mesh(new THREE.BoxGeometry(.12,.07,.12),go);b.position.y=.165;g.add(b);return g};
+const COP='#90caf9',kindOf=c=>c===2?'g':c===3?'s':c<2?(c?'b':'n'):((c-4)%2===0?'n':'b');
+let giftTex=null;
+const mkGift=()=>{
+ if(!giftTex){const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');
+  g.fillStyle='#d32f2f';g.fillRect(0,0,32,32);
+  g.fillStyle='#ef5350';for(let i=-32;i<32;i+=8){g.beginPath();g.moveTo(i,0);g.lineTo(i+4,0);g.lineTo(i+36,32);g.lineTo(i+32,32);g.closePath();g.fill()}
+  g.fillStyle='#fff3e0';for(const [x,y] of [[4,5],[22,9],[10,20],[26,26],[16,13]]){g.fillRect(x,y,2,2)}
+  g.fillStyle='#2e7d32';g.fillRect(13,0,6,32);g.fillRect(0,13,32,6);g.fillStyle='#43a047';g.fillRect(14,0,2,32);g.fillRect(0,14,32,2);
+  giftTex=new THREE.CanvasTexture(c);giftTex.magFilter=giftTex.minFilter=THREE.NearestFilter;giftTex.generateMipmaps=false}
+ const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({map:giftTex}),go=new THREE.MeshBasicMaterial({color:0xffca28}),gr=new THREE.MeshBasicMaterial({color:0x2e7d32});
+ g.add(new THREE.Mesh(new THREE.BoxGeometry(.3,.26,.3),m));
+ const b1=new THREE.Mesh(new THREE.BoxGeometry(.13,.07,.13),go);b1.position.y=.165;g.add(b1);
+ const b2=new THREE.Mesh(new THREE.BoxGeometry(.2,.04,.05),gr);b2.position.y=.2;g.add(b2);const b3=new THREE.Mesh(new THREE.BoxGeometry(.05,.04,.2),gr);b3.position.y=.2;g.add(b3);
+ return g};
 const giftP=mkGift();giftP.position.set(0,-.42,.1);
 function setGift(on){MS.giftOn=on;try{if(on)elbows[1].add(giftP);else elbows[1].remove(giftP)}catch(e){}}
 function giveGift(n){pose(n,1.7);const m=mkGift();m.position.set(0,0,0);FXL.push({m,delay:.5,t:0,dur:.75,A:()=>handN(n),B:()=>handP(n),on:false,done:()=>{setGift(true);ting()}})}
@@ -7166,8 +7220,8 @@ const dlgP=lines=>new Promise(r=>dlgStart(lines,r));
 const psInfo=ps=>({x0:ps.bx+11,x1:ps.bx+26,z0:ps.bz+11,z1:ps.bz+23,m:ps.bx+18,cx:ps.bx+18.5,cz:ps.bz+17.5});
 function giftStation(A){let best=null,bs=1e9;for(const ps of PST){const L=routeLen(A.x,A.z,ps.cx,ps.z),d=Math.hypot(A.x-ps.cx,A.z-ps.z),sc=L>=0?L:d*3+5000;if(sc<bs){bs=sc;best={x:ps.cx,z:ps.z,len:L>=0?L:d,ps}}}return best}
 const giftTxt=()=>MS.st==='go1'?'Perfecto. Sigue la ruta roja hasta el ❓. Ahí te espera mi contacto con el regalo.':MS.st==='go2'?'Lleva el regalo a la comisaría y déjalo en la recepción. Di que es un regalo de Navidad.':MS.st==='go3'?'Sal con calma de la comisaría y aléjate un poco. No mires atrás.':'Todo salió bien. Regresa conmigo y te pago $500.';
-function giftRelease(){if(MS.gl){MS.gl=false;try{window.bbMpSend({t:'ev',k:'gl',a:0})}catch(e){}}}
-window.bbGiftLockNet=m=>{if(!MS.lockWait)return;MS.lockWait=false;if(m.ok){MS.lockOk=true;MS.gl=true;accept();MS.lockOk=false;if(MS.st!=='go1')giftRelease()}else toast('🎁 '+(m.n||'Otro jugador')+' está haciendo esta misión. Espera a que la termine o la cancele.')};
+function giftRelease(){if(MS.gl){const k=MS.gl;MS.gl=false;try{window.bbMpSend({t:'ev',k:'gl',a:0,m:k})}catch(e){}}}
+window.bbGiftLockNet=m=>{if(!MS.lockWait)return;MS.lockWait=false;if(m.ok){MS.lockOk=true;MS.gl=m.m||'g';accept();MS.lockOk=false;if(MS.st!=='go1')giftRelease()}else toast('🎁 '+(m.n||'Otro jugador')+' está haciendo esta misión. Espera a que la termine o la cancele.')};
 function giftCleanup(){setGift(false);if(GC.box){scene.remove(GC.box);GC.box=null}
  if(GC.off){const i=SHP.indexOf(GC.off);if(i>=0)delSheep(i);GC.off=null}
  GC.on=false;GC.cam=null;GC.walk=null;GC.dyn=false;GC.res=null;try{fd.style.opacity=0}catch(e){}}
@@ -7249,12 +7303,185 @@ function blStep(dt){
   for(let i=0;i<n;i++)bbPt(0,BL.cx+rnd(11),BL.cy+.3+bbR()*6,BL.cz+rnd(9),rnd(1.2),2+bbR()*4,rnd(1.2),.7+bbR()*.7,2.8+bbR()*2.5,.6,1,1e-4);
   if(Math.random()<.4)bbPt(1,BL.cx+rnd(10),BL.cy+4+bbR()*6,BL.cz+rnd(8),rnd(1),2+bbR()*3,rnd(1),6+bbR()*3,4,12,.12)}}
 
+
+/* ---------- misión 4: el crucero ---------- */
+const S4={stage:'',cargo:false,en:[],boss:null,gs:[],cp:null,bags:[],half:0,fail:false,hid:false,waves:0,lp:null,rg:0};
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const shipTxt=()=>({toair:'Ve al aeródromo y toma un helicóptero. Vuela hasta el crucero.',toship:'Vuela hasta el crucero y aterriza en el helipuerto de popa.',land:'Habla con el hombre importante.',fight:'Elimina a los maleantes o llega hasta el cargamento marcado.',flee:'Tienes el cargamento. Huye en helicóptero hasta tu contacto.'}[S4.stage]||'Sigue las instrucciones.');
+function pickRemote(){const near=(x,z)=>{for(const r of [6,14,22,30])for(let k=0;k<12;k++){const a=k*.5236;if(get(Math.floor(x+Math.cos(a)*r),11,Math.floor(z+Math.sin(a)*r))===91)return true}return false};
+ const sh=window.bbShip;
+ for(const minD of [500,0])for(let k=0;k<5000;k++){
+  const x=Math.floor(60+Math.random()*(W-120))+.5,z=Math.floor(60+Math.random()*(D-120))+.5,g=get(Math.floor(x),11,Math.floor(z));
+  if(g===91||g===7||!walkable(x,z)||isRoadP(x,z)||near(x,z))continue;
+  if(sh&&Math.hypot(x-sh.cx,z-sh.cz)<minD)continue;
+  return {x,z,len:Math.hypot(x-pl.x,z-pl.z)}}
+ return null}
+function shipTarget(){const sh=window.bbShip;if(!sh)return null;return {x:sh.pad[0],z:sh.pad[1],len:Math.hypot(sh.pad[0]-pl.x,sh.pad[1]-pl.z)}}
+function shipInit(){const sh=window.bbShip;S4.stage='toair';S4.cargo=false;S4.en=[];S4.boss=null;S4.gs=[];S4.cp=null;S4.fail=false;S4.waves=0;S4.bags=[];MS.st='go5';
+ let af=AIRF[0],bd=1e9;for(const a of AIRF){const d=Math.hypot(a.cx-pl.x,a.cz-pl.z);if(d<bd){bd=d;af=a}}
+ MS.qA=mkQuest({x:af.cx,z:af.cz},'Aeródromo');MS.qA.e='🚁';MS.qB.e='🚢';S4.half=Math.hypot(sh.cx-MS.A.x,sh.cz-MS.A.z)*.5}
+function hurtMe(n){if(dead||window.bbGhost)return;S4.rg=8;
+ if(gameMode==='survival'){applyDamage(n,'los maleantes');return}
+ if(window.bbMpOn&&window.bbMpOn()){if(window.bbMpDmg)window.bbMpDmg(n,null,'los maleantes');return}
+ window.bbHpOn=true;health=Math.max(0,health-n);hurtFx(n);updateVitals();if(health<=0)die('maleantes')}
+function rayClear(x0,y0,z0,x1,y1,z1){const dx=x1-x0,dy=y1-y0,dz=z1-z0,n=Math.ceil(Math.hypot(dx,dy,dz)/.5);
+ for(let i=1;i<n;i++){const t=i/n,v=get(Math.floor(x0+dx*t),Math.floor(y0+dy*t),Math.floor(z0+dz*t));if(v&&v!==16&&v!==25&&v!==WATER)return false}return true}
+function tracer(ax,ay,az,bx,by,bz){const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ax,ay,az),new THREE.Vector3(bx,by,bz)]),new THREE.LineBasicMaterial({color:0xffe08a,transparent:true,opacity:.9}));scene.add(ln);FX.push({m:ln,t:.09})}
+const mkGun=()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0x151515});const b=new THREE.Mesh(new THREE.BoxGeometry(.07,.12,.3),m);b.position.set(0,-.36,.16);g.add(b);return g};
+const inCont=c=>pl.x>c.b[0]&&pl.x<c.b[1]&&pl.z>c.b[2]&&pl.z<c.b[3]&&Math.abs(pl.y-12)<2.5;
+function nearCont(){const sh=window.bbShip;if(!sh||car)return null;for(const c of sh.conts){if(inCont(c))return c;if(Math.hypot(pl.x-c.door[0],pl.z-c.door[1])<2.3&&Math.abs(pl.y-12)<2.5)return c}return null}
+function buildBags(){for(const b of S4.bags)scene.remove(b);S4.bags=[];const c=window.bbShip&&window.bbShip.conts.find(q=>q.cargo);if(!c)return;
+ for(let i=0;i<8;i++){const m=mkBag();m.scale.setScalar(2.4);m.position.set(c.b[0]+.8+(i%4)*1.4,12.35,c.b[2]+.5+(i>>2)*1);scene.add(m);S4.bags.push(m)}}
+function toggleDoor(c){c.open=!c.open;for(const [x,y,z] of c.d){setB(x,y,z,c.open?0:95);dirty(x,z)}noise(.3,.2,300)}
+function takeCargo(){S4.cargo=true;for(const b of S4.bags)scene.remove(b);S4.bags=[];MS.bagOn=true;setBag(true);S4.stage='flee';ting();
+ MS.qC=mkQuest(MS.A,'Contacto');if(window.bbMapRoute)bbMapRoute(MS.qC);toast('📦 ¡Tienes el cargamento! Huye en el helicóptero hasta tu contacto ❓')}
+addEventListener('keydown',e=>{
+ if(S4.fail){if(e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();e.stopImmediatePropagation();failContinue()}else if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();failEnd()}return}
+ if(e.code!=='KeyE'||e.repeat||!MS.ship||MS.st!=='go5'||GC.on||MS.dlg||dead)return;
+ if(S4.stage!=='fight'&&S4.stage!=='flee')return;
+ const c=nearCont();if(!c)return;e.preventDefault();e.stopImmediatePropagation();
+ if(c.cargo&&c.open&&inCont(c)&&!S4.cargo&&S4.bags.length){takeCargo();return}
+ toggleDoor(c)},true);
+/* maleantes del crucero */
+function canW(x,z){return walkable(x,z)}
+function mkEnemy(x,z,boss){const L=newLook();L.shirt=boss?0xf5f5f5:0x151515;L.pants=boss?0x1a1a1a:0x2a2a2a;L.shoe=0x0a0a0a;L.short=false;L.style=boss?0:3;
+ const o=addPed(x,12.01,z,L);o.mis=1;o.brave=false;o.hp=boss?90:40;o.en=1;o.boss=!!boss;o.cd=1+Math.random()*1.5;o.mem=0;o.sd=0;o.act=false;
+ try{o.m.elbows[1].add(mkGun())}catch(e){}return o}
+function clearEnemies(){for(const o of S4.en){const i=SHP.indexOf(o);if(i>=0&&o!==S4.boss)delSheep(i)}S4.en=S4.boss&&SHP.includes(S4.boss)?[S4.boss]:[]}
+function spawnEnemies(emerge){const sh=window.bbShip;clearEnemies();
+ if(!S4.boss||!SHP.includes(S4.boss)||S4.boss.die){S4.boss=mkEnemy(sh.boss[0],sh.boss[1],true)}
+ const b=S4.boss;b.en=1;b.boss=true;b.hp=Math.max(b.hp,90);b.mis=1;S4.en=[b];
+ sh.sp.forEach((p,i)=>{const o=mkEnemy(p[0],p[1],false);if(emerge)o.form=[sh.boss[0]+3.5+(i%5)*1.7,sh.boss[1]-4+((i/5|0)*3.5)+(i%2)*1.2];S4.en.push(o)});
+ for(const o of S4.en)o.act=!emerge}
+function enemyShot(o,d){o.cd=o.boss?1.8+Math.random()*.6:1.3+Math.random()*1.2;
+ const hit=Math.random()<Math.max(.1,(o.boss?.6:.42)*(1-d/60)),j=hit?0:1;
+ tracer(o.x,o.y+1.4,o.z,pl.x+(Math.random()-.5)*3*j,pl.y+1.1+(Math.random()-.5)*j,pl.z+(Math.random()-.5)*3*j);noise(.35,.12,850);
+ if(hit)hurtMe(o.boss?2:1)}
+function shipAI(dt){
+ for(const o of S4.en){if(!SHP.includes(o)||o.die||o.hp<=0)continue;
+  o.flee=0;o.angry=0;o.goto=null;o.down=0;o.cd-=dt;o.mem-=dt;o.y=12.01;o.vy=0;
+  const dx=pl.x-o.x,dz=pl.z-o.z,d=Math.hypot(dx,dz)||1;let tx=null,tz=0,sp=o.boss?2.4:3.4;
+  if(!o.act){if(o.form){tx=o.form[0];tz=o.form[1]}}
+  else if(!dead){
+   const see=!S4.hid&&d<52&&Math.abs(o.y-pl.y)<6&&rayClear(o.x,o.y+1.5,o.z,pl.x,pl.y+1.4,pl.z);
+   if(see){o.last=[pl.x,pl.z];o.mem=7;
+    if(d>16){tx=pl.x;tz=pl.z}else if(d<7){tx=o.x-dx/d*5;tz=o.z-dz/d*5}
+    else{o.str=o.str||1;if(Math.random()<dt*.5)o.str=-o.str;tx=o.x-dz/d*3*o.str;tz=o.z+dx/d*3*o.str}
+    if(o.cd<=0&&d<42&&!GC.on)enemyShot(o,d)}
+   else if(o.mem>0&&o.last){if(Math.hypot(o.last[0]-o.x,o.last[1]-o.z)>1.6){tx=o.last[0];tz=o.last[1]}}
+   else if(d<70&&!S4.hid){tx=pl.x;tz=pl.z;sp*=.7}}
+  let mv=false;
+  if(tx!==null){const ex=tx-o.x,ez=tz-o.z,e=Math.hypot(ex,ez);
+   if(e>.6){const st=Math.min(e,sp*dt),ux=ex/e,uz=ez/e,nx=o.x+ux*st,nz=o.z+uz*st;
+    if(canW(nx,nz)){o.x=nx;o.z=nz;mv=true}else if(canW(nx,o.z)){o.x=nx;mv=true}else if(canW(o.x,nz)){o.z=nz;mv=true}
+    if(!mv){o.sd+=dt;if(o.sd>.35){const sg=o.sg||(o.sg=Math.random()<.5?-1:1),qx=o.x-uz*sg*st*2.5,qz=o.z+ux*sg*st*2.5;if(canW(qx,qz)){o.x=qx;o.z=qz;mv=true}else o.sg=-sg}}else o.sd=0}}
+  const fa=o.act&&!dead?Math.atan2(dx,dz):(tx!==null?Math.atan2(tx-o.x,tz-o.z):o.va);
+  o.a=o.va=fa;const m=o.m;m.g.position.set(o.x,o.y,o.z);m.g.rotation.y=fa;
+  o.ph=(o.ph||0)+(mv?dt*9:0);const sw=mv?Math.sin(o.ph)*.7:0;m.legs[0].rotation.x=sw;m.legs[1].rotation.x=-sw;
+  if(o.act&&!dead){m.arms[1].rotation.x=-1.45;m.arms[0].rotation.x=mv?-sw*.6:0}}}
+/* helicópteros de maleantes durante el regreso */
+function spawnGS(n){S4.waves++;for(let i=0;i<n;i++){const m=window.bbMkHeli(0x161616,0xb71c1c,false);m.g.scale.setScalar(1.15);scene.add(m.g);const a=Math.random()*6.28;
+  S4.gs.push({m,g:m.g,x:pl.x+Math.cos(a)*85,y:(car&&car.cy?car.cy:30)+7,z:pl.z+Math.sin(a)*85,yaw:0,t:26,cd:1+i*.6,vx:0,vz:0})}
+ toast('🚁 ¡Maleantes en helicópteros te persiguen!')}
+function gsStep(dt){for(let i=S4.gs.length-1;i>=0;i--){const o=S4.gs[i];o.t-=dt;
+  const dx=pl.x-o.x,dz=pl.z-o.z,d=Math.hypot(dx,dz)||1,want=o.t<=0?-30:d>32?36:d<18?-12:5;
+  o.vx+=((dx/d)*want-o.vx)*Math.min(1,dt*1.2);o.vz+=((dz/d)*want-o.vz)*Math.min(1,dt*1.2);o.x+=o.vx*dt;o.z+=o.vz*dt;
+  o.y+=((o.t>0?(car&&car.cy?car.cy:pl.y)+7:o.y+30)-o.y)*Math.min(1,dt*.8);
+  o.yaw+=wrapA(Math.atan2(dx,dz)-o.yaw)*Math.min(1,dt*2);
+  o.g.position.set(o.x,o.y,o.z);o.g.rotation.y=o.yaw;o.g.rotation.x=.1;if(o.m.rot)o.m.rot.rotation.y+=dt*40;if(o.m.tr)o.m.tr.rotation.x+=dt*50;
+  o.cd-=dt;
+  if(o.cd<=0&&d<52&&o.t>0&&!dead){o.cd=.6+Math.random()*.4;const hit=Math.random()<.25,j=hit?0:1;
+   tracer(o.x,o.y-1,o.z,pl.x+(Math.random()-.5)*5*j,pl.y+1+(Math.random()-.5)*3*j,pl.z+(Math.random()-.5)*5*j);noise(.4,.1,700);if(hit)hurtMe(1)}
+  if(o.t<=-7||!started){scene.remove(o.g);S4.gs.splice(i,1)}}}
+/* pantalla de misión fallida */
+const failEl=document.createElement('div');failEl.style.cssText='position:fixed;inset:0;z-index:2147483200;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(#4a000088,#000000e6);text-align:center;padding:20px';
+failEl.innerHTML='<div style="font:900 clamp(40px,11vw,130px)/1 Impact,system-ui,sans-serif;color:#e53935;letter-spacing:.05em;text-shadow:0 4px 20px #000">MISIÓN FALLIDA</div><div style="color:#fff;font:700 clamp(15px,2.4vw,22px) system-ui;opacity:.85">Te fuiste sin el cargamento.</div><div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center"><button id="s4c" style="padding:12px 22px;border-radius:10px;border:0;background:#43a047;color:#fff;font:800 16px system-ui;cursor:pointer">Continuar misión (Enter)</button><button id="s4f" style="padding:12px 22px;border-radius:10px;border:0;background:#b71c1c;color:#fff;font:800 16px system-ui;cursor:pointer">Finalizar misión (Esc)</button></div>';
+document.body.append(failEl);
+failEl.querySelector('#s4c').onclick=()=>failContinue();failEl.querySelector('#s4f').onclick=()=>failEnd();
+function showFail(){if(S4.fail)return;S4.fail=true;failEl.style.display='flex';try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}}
+function failContinue(){if(!S4.fail)return;S4.fail=false;failEl.style.display='none';const sh=window.bbShip;
+ if(sh){if(car&&car.heli){car.x=sh.pad[0];car.z=sh.pad[1];car.cy=12;car.s=0;car.vy=0;try{car.g.position.set(car.x,12+1.56,car.z)}catch(e){}}else{pl.x=sh.pad[0]+3;pl.z=sh.pad[1];pl.y=12.01}}
+ try{lock()}catch(e){}toast('🔁 Regresaste al crucero · consigue el cargamento')}
+function failEnd(){if(!S4.fail)return;S4.fail=false;failEl.style.display='none';fail('Misión finalizada')}
+/* cinemática con el hombre importante */
+function ensureBoss(sh){if(S4.boss&&SHP.includes(S4.boss)&&!S4.boss.die)return S4.boss;
+ const L=newLook();L.shirt=0xf5f5f5;L.pants=0x1a1a1a;L.shoe=0x0a0a0a;L.short=false;L.style=0;
+ const o=addPed(sh.boss[0],12.01,sh.boss[1],L);o.mis=1;o.brave=false;o.hp=90;o.a=o.va=Math.PI/2;S4.boss=o;return o}
+async function shipCine(){const sh=window.bbShip,b=S4.boss;if(GC.on||S4.stage!=='land'||!b)return;
+ GC.on=true;GC.I=null;GC.dyn=false;GC.walk=null;MS.near=null;
+ const yaw=Math.atan2(-(b.x-pl.x),-(b.z-pl.z));GC.px=pl.x;GC.pz=pl.z;GC.py=pl.y;GC.yaw=yaw;pl.yaw=yaw;face=yaw;b.a=b.va=Math.atan2(pl.x-b.x,pl.z-b.z);
+ const dx=b.x-pl.x,dz=b.z-pl.z,l=Math.hypot(dx,dz)||1,ux=dx/l,uz=dz/l,nx=-uz,nz=ux,mx=(b.x+pl.x)/2,mz=(b.z+pl.z)/2;
+ GC.cam={p:[mx+nx*5.5,pl.y+2.3,mz+nz*5.5],l:[mx,pl.y+1.5,mz]};
+ try{await dlgP([
+  ['Hombre importante','¡Por fin llegas! Bienvenido a mi crucero.',CLI],
+  ['Hombre importante','Dime… ¿tú eres al que enviaron?',CLI],
+  ['Tú','Sí. A mí me enviaron.',YOU],
+  ['Hombre importante','Perfecto… porque así no tengo que ir a buscarte.',CLI,()=>{spawnEnemies(true);GC.cam={p:[pl.x-ux*3.6+nx*1.4,pl.y+2.4,pl.z-uz*3.6+nz*1.4],l:[b.x+ux*1.5,pl.y+1.4,b.z+uz*1.5]}}],
+  ['Tú','¿Y quiénes son ellos?',YOU],
+  ['Jefe','¡VERÁS! AQUÍ YO SOY EL QUE PONE LAS REGLAS Y NO ME GUSTA QUE UN DON CUALQUIERA HAGA MIS TRABAJOS. ¡DISPAREN, MUCHACHOS!',SUS]])}catch(e){console.error(e)}
+ GC.cam=null;GC.on=false;S4.cp={x:pl.x,z:pl.z};for(const o of S4.en){o.act=true;o.form=null}
+ S4.stage='fight';window.bbHpOn=true;try{updateVitals()}catch(e){}buildBags();
+ const c=sh.conts.find(q=>q.cargo);if(c){MS.qS=mkQuest({x:c.door[0],z:c.door[1]},'Cargamento');MS.qS.e='📦';if(window.bbMapRoute)bbMapRoute(MS.qS)}
+ toast('🔫 ¡Escóndete en los contenedores (E) y elimina a los maleantes! El cargamento está marcado.')}
+function shipTalk(){
+ if(S4.stage==='land'&&MS.near===S4.boss){shipCine();return}
+ if(S4.stage==='flee'&&MS.near&&MS.near===MS.n1){const n=MS.n1;
+  dlgStart([
+   ['Contacto','¡Lo lograste! Pensé que no regresabas. ¿Trajiste el cargamento?',SUS],
+   ['Tú','Aquí está. Hubo disparos… y me persiguieron hasta aquí.',YOU,()=>handBag(n)],
+   ['Contacto','Eso significa que el hombre importante valía la pena. Buen trabajo, de verdad.',SUS],
+   ['Contacto','Aquí tienes tus $700. Te los ganaste con creces.',SUS,()=>cashFx(n)],
+   ['Contacto','Desaparece un tiempo. Cuando todo se calme, te escribo.',SUS]
+  ],()=>{cash+=700;bbSave();ting();toast('💵 +$700 · misión completada');npcBag(n,false);release(n);MS.n1=null;cntInc();giftRelease();shipCleanup();setBag(false);MS.bagOn=false;MS.st='idle';MS.near=null;if(window.bbMapRoute)bbMapRoute(null);if(qs)qs.visible=false})}}
+function shipStep(dt){const sh=window.bbShip,st=S4.stage;
+ if(!sh){fail('📵 No hay crucero en este mundo');return}
+ const dS=Math.hypot(pl.x-sh.cx,pl.z-sh.cz);
+ window.bbShipSafe=(st==='land'||st==='fight'||st==='flee')&&dS<170;if(window.bbShipSafe&&cpHeat>0)cpClear();
+ S4.hid=sh.conts.some(c=>!c.open&&inCont(c));
+ const flying=car&&car.heli;
+ if(!qs)qs=mkQ();
+ const mark=n=>{if(n&&!n.die){qs.visible=true;qs.position.set(n.x,n.y+2.55+Math.sin(performance.now()/260)*.12,n.z)}else qs.visible=false};
+ MS.near=null;talkBtn.style.display='none';
+ if(st==='toair'){qs.visible=false;setHud('🚁 Ve al aeródromo y toma un helicóptero (E)');
+  if(flying){S4.stage='toship';if(window.bbMapRoute)bbMapRoute(MS.qB);toast('🚢 Vuela hacia el crucero (marcado en el mapa)')}}
+ else if(st==='toship'){qs.visible=false;
+  setHud('🚢 Vuela hasta el crucero · '+Math.round(dS)+' m'+(flying&&Math.hypot(car.x-sh.pad[0],car.z-sh.pad[1])<14&&car.cy<13.4?'<br>Aterrizaste: baja del helicóptero (E)':''));
+  if(!car&&dS<75&&pl.y>11.5&&pl.y<14.5){S4.stage='land';ensureBoss(sh);toast('📍 Habla con el hombre importante ❓')}}
+ else if(st==='land'){const b=ensureBoss(sh);mark(b);setHud('📍 Habla con el hombre importante ❓');
+  MS.near=(b&&!b.die&&!car&&on()&&Math.hypot(pl.x-b.x,pl.z-b.z)<3.6&&Math.abs(pl.y-b.y)<2.2)?b:null;
+  if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');talkBtn.style.display=(MS.near&&touch)?'block':'none';
+  if(b&&b.die){spawnEnemies(false);for(const o of S4.en)o.act=true;S4.cp={x:pl.x,z:pl.z};S4.stage='fight';window.bbHpOn=true;buildBags()}}
+ else if(st==='fight'||st==='flee'){qs.visible=false;
+  const alive=S4.en.filter(o=>SHP.includes(o)&&!o.die&&o.hp>0).length;
+  if(st==='fight'&&!S4.en.length&&dS<130&&!S4.fail){spawnEnemies(false);for(const o of S4.en)o.act=true;if(!S4.bags.length)buildBags()}
+  if(st==='fight'){setHud((alive?'🔫 Maleantes: '+alive+'<br>':'✅ Eliminaste a todos<br>')+(S4.hid?'🫥 Escondido<br>':'')+'📦 Consigue el cargamento marcado');
+   if(S4.en.length&&alive===0&&!S4.allDead){S4.allDead=true;toast('✅ Eliminaste a todos los maleantes · ve por el cargamento 📦')}
+   if(flying&&!S4.cargo&&dS>S4.half&&car.cy>16&&!S4.fail)showFail()}
+  else{const n=ensure(MS.A,'n1',true);mark(n);
+   setHud((S4.hid?'🫥 Escondido<br>':'')+'📦 Llevas el cargamento · huye hasta tu contacto ❓<br>'+Math.round(Math.hypot(pl.x-MS.A.x,pl.z-MS.A.z))+' m');
+   MS.near=(n&&!n.die&&!MS.dlg&&on()&&!car&&Math.hypot(pl.x-n.x,pl.z-n.z)<3.6&&Math.abs(pl.y-n.y)<2.2)?n:null;
+   if(MS.near)prompt_(touch?'Toca 💬 para hablar':'E: hablar 🗨️');talkBtn.style.display=(MS.near&&touch)?'block':'none';
+   if(flying){const tot=Math.hypot(sh.cx-MS.A.x,sh.cz-MS.A.z)||1,pr=1-Math.hypot(pl.x-MS.A.x,pl.z-MS.A.z)/tot;
+    if(S4.waves===0&&pr>.28)spawnGS(2);else if(S4.waves===1&&pr>.62)spawnGS(2)}}
+  const c=nearCont();if(c&&!GC.on){prompt_(c.cargo&&c.open&&inCont(c)&&!S4.cargo&&S4.bags.length?(touch?'Toca para tomar el cargamento':'E: tomar el cargamento 📦'):(c.open?(inCont(c)?'E: cerrar la puerta y esconderte':'E: cerrar el contenedor'):'E: abrir el contenedor'))}}}
+function shipTick(dt){if(!(MS.ship&&MS.st==='go5')){return}
+ if(S4.en.length)shipAI(dt);if(S4.gs.length)gsStep(dt);if(!dead)S4.lp=[pl.x,pl.z];
+ if(window.bbHpOn&&gameMode!=='survival'&&!(window.bbMpOn&&window.bbMpOn())&&!dead&&health<20){S4.rg-=dt;if(S4.rg<=0){health=Math.min(20,health+1);S4.rg=5;updateVitals()}}}
+function shipCleanup(){clearEnemies();if(S4.boss){const i=SHP.indexOf(S4.boss);if(i>=0)delSheep(i);S4.boss=null}S4.en=[];
+ for(const b of S4.bags)scene.remove(b);S4.bags=[];for(const o of S4.gs)scene.remove(o.g);S4.gs=[];
+ S4.stage='';S4.cargo=false;S4.fail=false;S4.allDead=false;S4.hid=false;failEl.style.display='none';window.bbShipSafe=false;window.bbHpOn=false;try{updateVitals()}catch(e){}
+ const sh=window.bbShip;if(sh)for(const c of sh.conts)if(c.open){c.open=false;for(const [x,y,z] of c.d){setB(x,y,z,95);dirty(x,z)}}}
+window.bbShipRespawn=()=>{if(!(MS.ship&&MS.st==='go5'))return;const st=S4.stage;if(st!=='fight'&&st!=='flee')return;const sh=window.bbShip;if(!sh)return;
+ clearEnemies();S4.cargo=false;S4.allDead=false;setBag(false);MS.bagOn=false;buildBags();S4.stage='fight';S4.gs.forEach(o=>scene.remove(o.g));S4.gs=[];
+ for(const c of sh.conts)if(c.open){c.open=false;for(const [x,y,z] of c.d){setB(x,y,z,95);dirty(x,z)}}
+ if(S4.lp&&S4.cp&&Math.hypot(S4.lp[0]-sh.cx,S4.lp[1]-sh.cz)<130){pl.x=S4.cp.x;pl.z=S4.cp.z;pl.y=12.01;pl.vx=pl.vy=pl.vz=0;spawnEnemies(false);for(const o of S4.en)o.act=true;toast('☠️ Reapareces en el crucero: ¡otra vez!')}
+ const c=sh.conts.find(q=>q.cargo);if(c){MS.qS=mkQuest({x:c.door[0],z:c.door[1]},'Cargamento');MS.qS.e='📦';if(window.bbMapRoute)bbMapRoute(MS.qS)}}
 /* ---------- teclas ---------- */
 addEventListener('keydown',e=>{if(e.repeat)return;
- if(e.code==='KeyX'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
-  if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede lanzar la misión 3 con X');return}
+ if((e.code==='KeyX'||e.code==='KeyC')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
+  if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede lanzar esta misión con X o C');return}
   if(active()){toast('Termina o cancela la misión actual primero');return}
-  e.preventDefault();e.stopImmediatePropagation();MS.forceGift=true;MS.st='idle';deliver();return}
+  e.preventDefault();e.stopImmediatePropagation();MS.force=e.code==='KeyX'?'g':'s';MS.st='idle';deliver();return}
  if(MS.dlg&&(e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();e.stopImmediatePropagation();dlgNext();return}
  if(window.bbPhoneOn&&bbPhoneOn()&&inCity()){
   if((e.code==='Digit3'||e.code==='Numpad3')&&!MS.msgOpen){e.preventDefault();e.stopImmediatePropagation();openApp();return}
@@ -7283,6 +7510,7 @@ function step(dt){
   if(!MS.chase&&!MS.chaseDone&&MS.bagOn&&dn<=(MS.d0||600)*.5){MS.chase=true;bigAlert('🚨 LOS POLICÍAS SE HAN DADO CUENTA DE TU CARGAMENTO ¡HUYE!');if(!window.bbNoStars){cpHeat=5;cpHide=0;cpCall()}}
   else if(MS.chase&&dn<=28)endChase()}
  if(!active()){talkBtn.style.display=MS.dlg&&touch?'block':'none';hud.style.display='none';if(qs)qs.visible=false;MS.near=null;return}
+ if(MS.ship){shipStep(dt);return}
  if(MS.gift){giftStep(dt);return}
  const go1=MS.st==='go1',sp=go1?MS.A:MS.B,key=go1?'n1':'n2',n=ensure(sp,key,go1);
  if(n&&n.die&&!MS.dlg){fail('❌ Mataste al '+(go1?'sospechoso':'cliente')+': misión cancelada');return}
@@ -7300,7 +7528,7 @@ function armedCheck(dt){armT-=dt;if(armT>0||dead||!window.copCrime)return;armT=.
  if(aim){const fx=-Math.sin(pl.yaw),fz=-Math.cos(pl.yaw);
   for(const o of SHP){if(!o.cop||o.die)continue;const dx=o.x-pl.x,dz=o.z-pl.z,d=Math.hypot(dx,dz);if(d>45||d<.5||Math.abs(o.y-pl.y)>4)continue;
    if((dx*fx+dz*fz)/d>.93){o.alert=Math.max(o.alert||0,40);copCrime('aimcop',o.x,o.z,true);break}}}}
-const m0=window.gtaStep;window.gtaStep=dt=>{if(GC.on)gcPre();const r=m0(dt);try{step(dt)}catch(e){console.error('mision',e)}try{gcPost(dt);blStep(dt)}catch(e){console.error('regalo',e)}return r};
+const m0=window.gtaStep;window.gtaStep=dt=>{if(GC.on)gcPre();else if(S4.fail){for(const k in keys)keys[k]=false}const r=m0(dt);try{step(dt)}catch(e){console.error('mision',e)}try{gcPost(dt);blStep(dt);shipTick(dt)}catch(e){console.error('regalo',e)}return r};
 })();
 
 /* ===== Basureros: medianos y grandes en calles y callejones; entra, escóndete de la policía y sal ===== */
@@ -10171,7 +10399,7 @@ const g0=window.gtaStep;
 window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('C-4',e)}return r};
 })();
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 7 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 8 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
@@ -10584,7 +10812,7 @@ const PV={lh:-1,grace:0,regen:0,was:false,init:false};
 function pvDamage(n,why,byName){
  if(!MP.entered||dead||window.bbGhost||PV.grace>0||n<=0)return;
  health=Math.max(0,health-n);PV.regen=10;hurtFx(Math.min(8,n));updateVitals();toast('💥 -'+(n/2)+' ❤'+(byName?' · '+byName:'')+' · te quedan '+(health/2)+' ❤');
- if(health<=0){const msg=byName?'☠ fue abatido por '+byName:'☠ murió por '+(why||'daño');try{send({t:'chat',m:msg})}catch(e){}die('jugador')}}
+ if(health<=0){const msg=byName?'☠ fue abatido por '+byName:'☠ murió por '+(why||'daño');try{send({t:'chat',m:msg})}catch(e){}die(byName?'jugador':(why||'jugador'))}}
 function pvHit(dm,p,sid){const r=MP.rem.get(sid);pvDamage(Math.max(1,Math.round(dm)),'disparo',r?r.name:'otro jugador')}
 window.bbMpDmg=(n,from,why)=>pvDamage(n,why||'daño',null);
 function pvStep(dt){
