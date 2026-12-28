@@ -7297,6 +7297,7 @@ function blOne(i){const x=BL.cx+(bbR()-.5)*14,z=BL.cz+(bbR()-.5)*11,y=BL.cy+.8+b
  if(last){for(let k=0;k<5;k++)rkVis(BL.cx+rnd(6),BL.cy+5+k*3.5,BL.cz+rnd(5),k===0);noise(1,1.6,50)}
  if(!BL.own&&!BL.hit&&Math.hypot(pl.x-BL.cx,pl.z-BL.cz)<13&&window.bbMpDmg){BL.hit=true;window.bbMpDmg(20,null,'la explosión de la comisaría')}}
 function blStep(dt){
+ window.bbAirImm=!!((MS.gift&&active())||BL.on||BL.fire>35);
  if(BL.nc>0){BL.nc-=dt;if(cpHeat>0)cpClear();if(BL.nc<=0)window.bbNoCrime=false}
  if(BL.on){BL.t+=dt;while(BL.n<30&&BL.t>=BL.n*.22){blOne(BL.n);BL.n++}if(BL.n>=30)BL.on=false}
  if(BL.fire>0){BL.fire-=dt;const k=Math.min(1,BL.fire/25),n=Math.round(1+2*k);
@@ -9680,9 +9681,29 @@ const cs0=window.carShot;
 window.carShot=(p,d)=>{for(const t of targets(null))if(Math.abs(p.x-t.x)<t.rx&&Math.abs(p.z-t.z)<t.rx&&Math.abs(p.y-t.y)<t.ry){FX.push({m:box(scene,.1,.1,.1,0xffd27a,p.x,p.y,p.z),t:.12});ting();dmgTarget(t,d);return true}return cs0?cs0(p,d):false};
 const rb0=rkBoom;
 rkBoom=function(x,y,z){const r=rb0.call(this,x,y,z);
+ if(window.bbAirImm)return r;
  try{for(const t of targets(null)){const d=Math.hypot(t.x-x,t.y-y,t.z-z);if(d<RK_R+3)dmgTarget(t,300)}
   const c=car;if(c&&c.plane&&!c.dead){const d=Math.hypot(c.x-x,c.cy+1-y,c.z-z);if(d<RK_R)hurtPlane(c,Math.round(60*(1-d/RK_R))+10)}}catch(e){console.error('aire',e)}
  return r};
+/* H (solo el anfitrión en multijugador): aparece un helicóptero nuevo cerca si no hay ninguno a menos de 250 bloques */
+let HN_T=0;
+function heliNear(auto){
+ if(!CITY||!started||dead)return false;
+ if(!auto){
+  if(car){toast('Bájate del vehículo para pedir un helicóptero');return false}
+  if(performance.now()<HN_T){toast('🚁 Espera unos segundos para pedir otro helicóptero');return false}
+  for(const c of PLN)if(c.heli&&!c.dead&&Math.hypot(c.x-pl.x,c.z-pl.z)<250){toast('🚁 Ya hay un helicóptero cerca de ti');return false}}
+ HN_T=performance.now()+15000;
+ let sx=null,sz=null;
+ for(let k=0;k<40&&sx===null;k++){const a=Math.random()*6.283,d=7+Math.random()*7,x=pl.x+Math.cos(a)*d,z=pl.z+Math.sin(a)*d,gy=gndY(x,z);
+  if(Math.abs(gy-pl.y)>2.5)continue;let ok=true;
+  for(let dx=-3;dx<=3&&ok;dx+=3)for(let dz=-3;dz<=3&&ok;dz+=3)for(let yy=0;yy<4;yy++)if(get(Math.floor(x+dx),Math.floor(gy+.01)+yy,Math.floor(z+dz))){ok=false;break}
+  if(ok){sx=x;sz=z}}
+ if(sx===null){sx=pl.x+4;sz=pl.z}
+ const c=mkPlane({x:sx,z:sz,fx:Math.sin(pl.yaw),fz:Math.cos(pl.yaw)},1+2*((Math.random()*4)|0));
+ c.cy=gndY(sx,sz);c.g.position.set(c.x,c.cy+offY(c),c.z);PLN.push(c);
+ toast('🚁 Te dejaron un helicóptero nuevo cerca · acércate y pulsa E');return true}
+addEventListener('keydown',e=>{if(e.code!=='KeyH'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!CITY||!started||!$('start').hidden)return;if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede pedir un helicóptero con H');return}try{heliNear(false)}catch(x){console.error(x)}});
 /* ---------- helicópteros ---------- */
 const HP=[[0xff7043,0x37474f],[0x1e88e5,0xfdd835],[0x43a047,0xffffff],[0x8e24aa,0xffeb3b],[0x212121,0xe53935],[0xf4f4f4,0x1565c0]];
 function mkHel(kind,x,y,z,yaw){
