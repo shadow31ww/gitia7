@@ -7027,7 +7027,7 @@ const txG0=window.gtaStep;window.gtaStep=dt=>{const r=txG0(dt);try{txStep(dt)}ca
 (()=>{
 const MS={cnt:(()=>{try{return +localStorage.getItem('bbMsCnt')||0}catch(e){return 0}})(),st:'idle',day:0,last:dayT,t:0,first:false,A:null,B:null,n1:null,n2:null,bagOn:false,dlg:null,unread:false,msgOpen:false,qA:null,qB:null,near:null,enterT:0};
 const inCity=()=>CITY&&started&&$('start').hidden&&$('wo').hidden&&!(window.bbStoryOn&&window.bbStoryOn());
-const active=()=>MS.st==='go1'||MS.st==='go2'||MS.st==='go3'||MS.st==='go4'||MS.st==='go5';
+const active=()=>/^go[1-9]/.test(MS.st);
 let bagTex=null;
 const mkBagTex=()=>{
  if(!bagTex){
@@ -7519,10 +7519,21 @@ window.bbShipRespawn=()=>{if(!(MS.ship&&MS.st==='go5'))return;const st=S4.stage;
  const c=sh.conts.find(q=>q.cargo);if(c){MS.qS=mkQuest({x:c.door[0],z:c.door[1]},'Cargamento');MS.qS.e='📦';if(window.bbMapRoute)bbMapRoute(MS.qS)}}
 /* ---------- teclas ---------- */
 addEventListener('keydown',e=>{if(e.repeat)return;
- if((e.code==='KeyX'||e.code==='KeyC')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
-  if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede lanzar esta misión con X o C');return}
+ if((e.code==='KeyX'||e.code==='KeyC'||e.code==='Digit0'||e.code==='Numpad0')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
+  if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede activar esta misión');return}
+  e.preventDefault();e.stopImmediatePropagation();
+  if(e.code==='Digit0'||e.code==='Numpad0'){
+   jetCleanup();shipCleanup();giftCleanup();giftRelease();fxClear();
+   release(MS.n1);release(MS.n2);setBag(false);MS.n1=MS.n2=null;MS.dlg=null;
+   if(window.bbMapRoute)bbMapRoute(null);
+   MS.st='idle';MS.force='j';MS.cnt=4;
+   try{localStorage.setItem('bbMsCnt','4')}catch(_){}
+   deliver();
+   toast('🚤 Misión 5 activada (alta mar) · abre el teléfono (P) y pulsa 3');
+   return;
+  }
   if(active()){toast('Termina o cancela la misión actual primero');return}
-  e.preventDefault();e.stopImmediatePropagation();MS.force=e.code==='KeyX'?'g':'s';MS.st='idle';deliver();return}
+  MS.force=e.code==='KeyX'?'g':'s';MS.st='idle';deliver();return}
  if(MS.dlg&&(e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();e.stopImmediatePropagation();dlgNext();return}
  if(window.bbPhoneOn&&bbPhoneOn()&&inCity()){
   if((e.code==='Digit3'||e.code==='Numpad3')&&!MS.msgOpen){e.preventDefault();e.stopImmediatePropagation();openApp();return}
@@ -10706,7 +10717,7 @@ function jetStep(dt){
 }
 
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 12 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 13 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
