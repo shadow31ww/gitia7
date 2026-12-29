@@ -189,6 +189,7 @@ body.intro .hud:not(#toast),body.intro #vitals,body.intro #hurtfx{visibility:hid
 (()=>{
 const $=id=>document.getElementById(id);
 const touch=matchMedia('(pointer:coarse)').matches;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const CS=16,BIG=512,OLD=256,HMAX=104,GVER=2;let H=72,GV=1,LIFT=0,W=BIG,D=BIG,NX=W/CS,NZ=D/CS,RAD=5,SURF=null,GLOW=[];
 const setSize=(n,v,d)=>{W=n;D=d||n;NX=n/CS;NZ=D/CS;GV=v||1;H=GV>1?HMAX:72;LIFT=GV>1?32:0};
 let B=new Uint8Array(W*H*D),sel=0,dayT=.06,started=false,panelOpen=false,seed=1;
@@ -944,7 +945,6 @@ const razeBand=(x0,z0,x1,z1,inside)=>{
    window.bbShip={cx:cx+.5,cz:cz+.5,x0,z0,pad:[x0+108.5,z0+12.5],boss:[x0+98.5,z0+12.5],sp,conts};
   }
  }
-}
 
  /* ===== buque militar acorazado en medio del océano (Misión 6: la gema azul) ===== */
  window.bbWarship=null;
@@ -958,7 +958,7 @@ const razeBand=(x0,z0,x1,z1,inside)=>{
   }
   if(!bestW&&window.bbShip){
    // En caso de mapa pequeño, ubicar al otro extremo del crucero
-   const cx=clamp(W-window.bbShip.cx,90,W-90),cz=clamp(D-window.bbShip.cz,70,D-70);
+   const cx=Math.max(90,Math.min(W-90,W-window.bbShip.cx)),cz=Math.max(70,Math.min(D-70,D-window.bbShip.cz));
    bestW=[cx,cz];
   }
   if(bestW){
@@ -995,6 +995,31 @@ const razeBand=(x0,z0,x1,z1,inside)=>{
    for(let v=12;v<=15;v++)for(let y=G+1;y<=G+3;y++){Sx(48,v,y,95);vDoor.push([x0+48,y,z0+v])}
    // Pedestal para la gema azul en el interior de la bóveda
    Sx(40,13,G+1,98);Sx(40,14,G+1,98);
+   /* === Pasillo rediseñado hacia la bóveda (u 49..97, v 6..21) === */
+   for(let u=49;u<=97;u++)for(let v=6;v<=21;v++){
+    for(let y=G+1;y<=G+4;y++)Sx(u,v,y,0);
+    // piso metálico, pasarela central y franjas de peligro
+    let f=(u+v)%2?92:91;
+    if(v===11||v===16)f=(u%2)?120:8;
+    if(u===87||u===73||u===61)f=(v%2)?120:8;
+    if(u<=58&&v>=12&&v<=15)f=94;
+    Sx(u,v,G,f);
+   }
+   const caja=(u,v,du,dv,h,id)=>{for(let a=0;a<du;a++)for(let b=0;b<dv;b++)for(let y=1;y<=h;y++)Sx(u+a,v+b,G+y,id)};
+   // Costillas de acero en las paredes y lámparas en el techo
+   for(let u=52;u<=94;u+=7){caja(u,6,1,1,4,88);caja(u,21,1,1,4,88)}
+   for(let u=51;u<=96;u+=5)for(const v of [9,13,14,18])Sx(u,v,G+5,86);
+   // 1) Control de seguridad: barricadas bajas (se pueden saltar) y garita
+   caja(94,9,1,5,1,91);caja(91,13,1,6,1,91);caja(87,8,1,6,1,91);
+   caja(94,18,3,3,2,98);
+   // 2) Bodega de carga: contenedores y cajas en zigzag
+   caja(83,6,3,6,3,95);caja(79,14,3,8,3,94);caja(73,6,3,5,2,96);
+   caja(84,18,2,2,1,7);caja(80,9,2,2,1,7);caja(80,9,1,1,2,7);caja(74,17,2,2,2,7);caja(76,19,2,2,1,87);
+   // 3) Zona de láseres: columnas blindadas para cubrirse
+   for(const [u,v] of [[71,10],[71,16],[67,13],[60,10],[60,16]]){caja(u,v,2,2,3,88);Sx(u,v,G+4,86)}
+   // 4) Antesala de la bóveda: columnas y parapetos
+   for(const u of [51,56]){caja(u,9,1,1,4,98);caja(u,18,1,1,4,98)}
+   caja(57,6,2,3,1,91);caja(57,19,2,3,1,91);
    // Helipuerto elevado en popa (u de 102 a 122, v de 5 a 22)
    for(let u=102;u<=122;u++)for(let v=5;v<=22;v++)Sx(u,v,G,(u===102||u===122||v===5||v===22)?98:91);
    for(let u=108;u<=116;u++){Sx(u,10,G,98);Sx(u,17,G,98)}
@@ -1013,6 +1038,7 @@ const razeBand=(x0,z0,x1,z1,inside)=>{
  }
 
 
+}
 /* aparecer en la playa sur mirando a la ciudad */
 function citySpawn(home){if(W>BIG&&home&&HOME){if(isBed(get(HOME.bx,HOME.by,HOME.bz))){pl.x=HOME.sx;pl.y=HOME.sy;pl.z=HOME.sz;pl.yaw=-Math.PI/2;pl.pitch=.05;pl.vx=pl.vy=pl.vz=0;toast('🛏️ Despertaste en tu casa');return}toast('Tu cama ya no está: reapareces en la rotonda')}if(W>BIG){pl.x=966.5;pl.z=365.5;pl.y=colH(966,365)+1.01;pl.yaw=0;pl.pitch=.12;pl.vx=pl.vy=pl.vz=0;return}let z=W/2;const x=W/2+3;while(z<D-20&&colH(x,z+14)>=11&&get(x,11,z+14)!==WATER)z++;
  pl.x=x+.5;pl.z=z+.5;pl.y=colH(x,z)+1.01;pl.yaw=0;pl.pitch=.12;pl.vx=pl.vy=pl.vz=0}
@@ -3442,7 +3468,7 @@ function pedSpawn(dt){
  if(window.bbDanceOn&&window.bbDanceOn())return;
  if(SHP.filter(o=>o.ped).length>=22)return;
  for(let i=0;i<30;i++){const a=Math.random()*6.283,d=8+Math.random()*34,x=Math.floor(pl.x+Math.cos(a)*d)+.5,z=Math.floor(pl.z+Math.sin(a)*d)+.5;
-  if(x>2&&z>2&&x<W-2&&z<D-2&&walkable(x,z)){addPed(x,12.01,z);return}}}
+  if(x>2&&z>2&&x<W-2&&z<D-2&&!(window.bbOnShip&&window.bbOnShip(x,z))&&walkable(x,z)){addPed(x,12.01,z);return}}}
 function seatPose(o,day){const m=o.m,s=o.seat,t=performance.now()/1000;
  m.g.position.set(o.x,o.y-(s.st?0:.12),o.z);m.g.rotation.set(0,s.a,0);
  m.legs.forEach((l,j)=>{l.rotation.x=s.st?0:-1.5;m.knees[j].rotation.x=s.st?0:1.5});
@@ -5462,7 +5488,7 @@ window.bbRocket=(o,d,rem)=>{
  bx(.13,.13,.7,rkM.body,0);bx(.1,.1,.16,rkM.nose,.43);bx(.03,.4,.18,rkM.fin,-.3);bx(.4,.03,.18,rkM.fin,-.3);
  const fl=rkSpr(1.4,1);fl.position.z=-.55;g.add(fl);
  g.position.copy(o);g.lookAt(o.clone().add(d));scene.add(g);
- RKT.push({g,fl,p:o.clone(),v:d.clone().multiplyScalar(34),t:0,own:car,remote:!!rem});
+ RKT.push({g,fl,p:o.clone(),v:d.clone().multiplyScalar(34),t:0,own:car,remote:!!rem,foe:!!window.bbFoeShot});
  /* llamarada y humo hacia atrás al disparar */
  bbPt(0,o.x,o.y,o.z,0,0,0,.18,3,.5,1,1e-4);
  for(let i=0;i<14;i++)bbPt(1,o.x-d.x*.6+rnd(.5),o.y+rnd(.3),o.z-d.z*.6+rnd(.5),-d.x*(3+bbR()*7)+rnd(2),rnd(1)+.5,-d.z*(3+bbR()*7)+rnd(2),1.4+bbR(),1.1,2.6,.5);
@@ -5481,7 +5507,7 @@ function rkStep(dt){poleStep(dt);
   const dd=r.v.clone().normalize();r.fl.scale.setScalar(1.1+bbR()*.7);
   bbPt(0,p.x-dd.x*.7,p.y-dd.y*.7,p.z-dd.z*.7,rnd(.5),rnd(.5),rnd(.5),.3,1,.6,1,1e-4);
   bbPt(1,p.x-dd.x,p.y-dd.y,p.z-dd.z,rnd(.6),.2+rnd(.5),rnd(.6),1.8,.9,2.8,.6);
-  if(hit||r.t>6){scene.remove(r.g);RKT.splice(i,1);if(r.remote)window.bbNoCrime=true;try{rkBoom(p.x,p.y,p.z)}finally{window.bbNoCrime=false}}}
+  if(hit||r.t>6){scene.remove(r.g);RKT.splice(i,1);if(r.remote)window.bbNoCrime=true;window.bbFoe=r.foe;try{rkBoom(p.x,p.y,p.z)}finally{window.bbNoCrime=false;window.bbFoe=false}}}
  for(let i=RFX.length-1;i>=0;i--){const e=RFX[i];e.t-=dt;const u=1-e.t/e.t0;
   if(e.t<=0){scene.remove(e.m);e.m.material.dispose();RFX.splice(i,1);continue}
   if(e.k===0){e.m.scale.setScalar(e.s*(.35+u*.9));e.m.material.opacity=Math.pow(1-u,1.6)}
@@ -6066,7 +6092,7 @@ function missileStep(dt){
   bbPt(0,p.x-dd.x*.7,p.y-dd.y*.7,p.z-dd.z*.7,rnd(.5),rnd(.5),rnd(.5),.3,1,.6,1,1e-4);
   bbPt(1,p.x-dd.x,p.y-dd.y,p.z-dd.z,rnd(.6),.2+rnd(.5),rnd(.6),1.8,.9,2.8,.6);
   r.g.position.copy(p);
-  if(boom||r.t>8){scene.remove(r.g);MIS.splice(i,1);AR.mute=true;try{rkBoom(p.x,p.y,p.z)}finally{AR.mute=false}}}}
+  if(boom||r.t>8){scene.remove(r.g);MIS.splice(i,1);AR.mute=true;window.bbFoe=true;try{rkBoom(p.x,p.y,p.z)}finally{AR.mute=false;window.bbFoe=false}}}}
 function hitHeli(dmg){
  if(!HE||HE.dead)return;HE.hp-=dmg;
  if(HE.hp<=0)killHeli()}
@@ -7869,6 +7895,8 @@ function warInit(){
  if(ws){MS.qB=mkQuest({x:ws.pad[0],z:ws.pad[1]},'Buque militar');MS.qB.e='🚢'}
  // Equipar C-4 al jugador
  W_[6].off=false;am[6]=Math.max(am[6]||0,12);
+ W6.land=null;
+ if(ws)for(const [bx,by,bz] of ws.vDoor){B[ix(bx,by,bz)]=95;dirty(bx,bz)}
 }
 
 function mkWarGemMesh(){
@@ -7908,14 +7936,14 @@ function warCleanup(){
  W6.stage='';W6.spotted=false;W6.doorBlown=false;W6.gemTaken=false;
 }
 
+window.bbWarOn=()=>!!(MS.war&&MS.st==='go7');
+window.bbWarKeepHeli=c=>{const ws=window.bbWarship;
+ return !!(ws&&MS.war&&MS.st==='go7'&&W6.land&&c.heli&&!c.dead&&Math.hypot(c.x-ws.cx,c.z-ws.cz)<120)};
 window.bbWarshipRespawn=()=>{
- if(!(MS.war&&MS.st==='go7'))return;
- const ws=W6.ws||window.bbWarship;if(!ws)return;
- const dW=Math.hypot(pl.x-ws.cx,pl.z-ws.cz);
- if(dW<140){
-  pl.x=ws.pad[0];pl.z=ws.pad[1];pl.y=12.01;pl.vx=pl.vy=pl.vz=0;
-  toast('☠️ Reapareciste en el helipuerto del buque acorazado');
- }
+ if(!(MS.war&&MS.st==='go7'&&W6.land&&/^(stealth|vault|gem|escape)$/.test(W6.stage)))return;
+ [pl.x,pl.y,pl.z]=W6.land;pl.vx=pl.vy=pl.vz=0;fallStartY=null;
+ if(window.bbWarHeli&&window.bbWarship)window.bbWarHeli(window.bbWarship);
+ toast('☠️ Reapareciste en el buque · tu helicóptero te espera');
 };
 
 window.bbOnC4Det=list=>{
@@ -7927,7 +7955,7 @@ window.bbOnC4Det=list=>{
  if(near>=4){
   W6.doorBlown=true;W6.stage='gem';
   // Reventar los bloques de la puerta gigante
-  for(const [bx,by,bz] of ws.vDoor){set(bx,by,bz,0);dirty(bx,bz)}
+  for(const [bx,by,bz] of ws.vDoor){B[ix(bx,by,bz)]=0;dirty(bx,bz)}
   rkBoom(dx,dy,dz);
   if(window.bbShake)window.bbShake(4.5);
   ting();toast('💥 ¡BÓVEDA REVENTADA! La puerta gigante de acero cayó. Entra a por la gema azul 💎');
@@ -7975,6 +8003,7 @@ function warStep(dt){
   setHud('🚢 Vuela hasta el buque militar · '+Math.round(dW)+' m'+(flying&&Math.hypot(car.x-ws.pad[0],car.z-ws.pad[1])<15?'<br>Aterrizaste: baja del helicóptero (E)':''));
   if(!car&&dW<60&&pl.y>11.5&&pl.y<15){
    W6.stage='stealth';
+   W6.land=[pl.x,pl.y,pl.z];
    warSpawnGuards();
    toast('🤫 ¡Infiltración con sigilo! Agáchate o cúbrete. Si los guardias te ven te dispararán');
    // Marcar la bóveda
@@ -8047,29 +8076,30 @@ function warStep(dt){
   }else if(st==='escape'){
    const dPad=Math.hypot(pl.x-ws.pad[0],pl.z-ws.pad[1]);
    setHud('🚨 ¡Escapa del buque militar! Llega al helipuerto y sube a tu helicóptero ('+Math.round(dPad)+' m)');
-   if(flying&&dPad<30){
+   if(flying){
     W6.stage='flee';
     // Desplegar 2 helicópteros de ataque enemigos
     const h1=mkHel('amb',ws.cx-40,24,ws.cz+50,0);h1.pol=true;h1.hp=80;W6.enemyHelis.push(h1);
     const h2=mkHel('amb',ws.cx+50,26,ws.cz-40,Math.PI);h2.pol=true;h2.hp=80;W6.enemyHelis.push(h2);
-    MS.qC=mkQuest(MS.A,'Contacto');MS.qC.e='❓';
+    MS.qC=mkQuest(MS.A,'Contacto');MS.qC.e='❓';MS.qB=MS.qC;W6.rg=0;
     if(window.bbMapRoute)bbMapRoute(MS.qC);
     ting();toast('🚁 ¡Helicópteros de ataque enemigos te persiguen! Esquiva sus misiles y vuela con tu contacto');
    }
   }
  }else if(st==='flee'){
+  W6.rg-=dt;if(W6.rg<=0){W6.rg=3;if(window.bbMapRoute)bbMapRoute(MS.qC)}
   const dA=Math.hypot(pl.x-MS.A.x,pl.z-MS.A.z);
   setHud('🚁 Huye de los helicópteros enemigos · Vuela hacia tu contacto ('+Math.round(dA)+' m)');
   // Los helicópteros enemigos persiguen al jugador
   for(const h of W6.enemyHelis){
    if(h.dead)continue;
    const dx=pl.x-h.x,dz=pl.z-h.z,d=Math.hypot(dx,dz)||1;
-   h.x+=dx/d*12*dt;h.z+=dz/d*12*dt;h.y+=clamp(pl.y+4-h.y,-8,8)*dt;
+   h.x+=dx/d*12*dt;h.z+=dz/d*12*dt;h.y+=Math.max(-8,Math.min(8,pl.y+4-h.y))*dt;
    h.yaw=Math.atan2(dx,dz);h.g.position.set(h.x,h.y,h.z);h.g.rotation.y=h.yaw;
    if(Math.random()<dt*.28&&d<100){
     // Disparo de misil enemigo
     const o=new THREE.Vector3(h.x,h.y-1,h.z),tgt=new THREE.Vector3(pl.x,pl.y,pl.z);
-    window.bbRocket(o,tgt.sub(o).normalize());
+    const dir=tgt.sub(o).normalize();o.addScaledVector(dir,6.5);window.bbFoeShot=true;try{window.bbRocket(o,dir)}finally{window.bbFoeShot=false}
    }
   }
   if(dA<40&&!flying){
@@ -8091,7 +8121,7 @@ function warStep(dt){
 
 /* ---------- teclas ---------- */
 addEventListener('keydown',e=>{if(e.repeat)return;
- if((e.code==='KeyX'||e.code==='KeyC'||e.code==='Digit0'||e.code==='Numpad0')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
+ if((e.code==='KeyX'||e.code==='KeyC'||e.code==='Digit0'||e.code==='Numpad0'||e.code==='Digit9'||e.code==='Numpad9')&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))&&inCity()){
   if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede activar esta misión');return}
   e.preventDefault();e.stopImmediatePropagation();
   if(e.code==='Digit9'||e.code==='Numpad9'){
@@ -8167,6 +8197,91 @@ function armedCheck(dt){armT-=dt;if(armT>0||dead||!window.copCrime)return;armT=.
   for(const o of SHP){if(!o.cop||o.die)continue;const dx=o.x-pl.x,dz=o.z-pl.z,d=Math.hypot(dx,dz);if(d>45||d<.5||Math.abs(o.y-pl.y)>4)continue;
    if((dx*fx+dz*fz)/d>.93){o.alert=Math.max(o.alert||0,40);copCrime('aimcop',o.x,o.z,true);break}}}}
 const m0=window.gtaStep;window.gtaStep=dt=>{if(GC.on)gcPre();else if(S4.fail){for(const k in keys)keys[k]=false}const r=m0(dt);try{step(dt)}catch(e){console.error('mision',e)}try{gcPost(dt);blStep(dt);shipTick(dt)}catch(e){console.error('regalo',e)}return r};
+/* ---------- decoración 3D del pasillo y puerta de bóveda ---------- */
+let BV=null;
+function bvBuild(ws){
+ const x0=ws.x0,z0=ws.z0,root=new THREE.Group(),lasers=[],beacons=[];
+ const M=c=>new THREE.MeshBasicMaterial({color:c});
+ const add=(geo,mat,x,y,z,p)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);(p||root).add(m);return m};
+ const box=(a,b,c,col,x,y,z,p)=>add(new THREE.BoxGeometry(a,b,c),M(col),x,y,z,p);
+ const cyl=(r,h,col,x,y,z,p,n)=>add(new THREE.CylinderGeometry(r,r,h,n||14),M(col),x,y,z,p);
+ const sign=(txt,bg,fg,w,h,x,y,z,ry,p)=>{const c=document.createElement('canvas');c.width=256;c.height=Math.round(256*h/w);const q=c.getContext('2d');
+  q.fillStyle=bg;q.fillRect(0,0,c.width,c.height);q.strokeStyle=fg;q.lineWidth=6;q.strokeRect(5,5,c.width-10,c.height-10);
+  q.fillStyle=fg;q.textAlign='center';q.textBaseline='middle';let s=48;do{q.font='900 '+s+'px system-ui';s-=2}while(q.measureText(txt).width>230&&s>12);q.fillText(txt,128,c.height/2);
+  const m=add(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}),x,y,z,p);m.rotation.y=ry;return m};
+ // tuberías y cables por el techo
+ for(const [v,r,col] of [[7.3,.18,0x8d6e63],[7.8,.1,0xc62828],[20.2,.18,0x607d8b],[20.7,.1,0xfbc02d]]){
+  const t=cyl(r,48,col,x0+73.5,15.7,z0+v);t.rotation.z=Math.PI/2;
+  for(let u=52;u<=94;u+=6)box(.15,.3,r*2+.12,0x263238,x0+u+.5,15.75,z0+v);
+ }
+ // carteles en las paredes
+ [['ZONA RESTRINGIDA','#b71c1c','#fff',92],['⚠ EXPLOSIVOS','#f9a825','#111',76.8],['⚡ LÁSERES ACTIVOS','#111','#ff5252',68.5],['BÓVEDA →','#0d47a1','#fff',54]].forEach(([t,bg,fg,u])=>{
+  sign(t,bg,fg,2.8,.8,x0+u,14.2,z0+6.03,0);sign(t,bg,fg,2.8,.8,x0+u,14.2,z0+21.97,Math.PI)});
+ // pantallas de vigilancia
+ for(const u of [89.5,65.5]){box(1.8,1.1,.1,0x111111,x0+u,13.4,z0+6.08);box(1.6,.9,.04,0x00695c,x0+u,13.4,z0+6.15);for(let i=0;i<4;i++)box(1.2-i*.2,.05,.02,0x69f0ae,x0+u,13.1+i*.2,z0+6.18)}
+ // barriles sobre las cajas
+ for(const [u,v,y] of [[85,19,13],[81,11,13],[75,18,14],[95,19,14]]){cyl(.36,.85,0xc62828,x0+u,y+.43,z0+v);cyl(.38,.08,0x212121,x0+u,y+.2,z0+v);cyl(.38,.08,0x212121,x0+u,y+.65,z0+v)}
+ // balizas rojas giratorias
+ for(const u of [95,82,69,55]){const g=new THREE.Group();g.position.set(x0+u,15.75,z0+14);root.add(g);
+  cyl(.22,.2,0x333333,0,.12,0,g);box(.7,.14,.18,0xff1744,0,-.05,0,g);beacons.push(g)}
+ // rejas láser (parpadean: pasa cuando se apagan o sáltalas)
+ [69.5,65.5,62.5].forEach((u,i)=>{const x=x0+u,g=new THREE.Group();root.add(g);
+  box(.08,.07,15.9,0xff1744,x,12.32,z0+14,g);
+  for(const z of [z0+6.12,z0+21.88]){box(.3,.7,.22,0x263238,x,12.35,z);box(.12,.12,.25,0xff5252,x,12.6,z)}
+  lasers.push({x,g,off:i*1.1})});
+ // puerta de bóveda: marco de acero
+ const fx=x0+49;
+ for(const z of [11.7,16.3]){box(.45,4,.55,0x455a64,fx+.2,14,z0+z);for(let i=0;i<8;i++)box(.04,.25,.55,i%2?0x111111:0xffc107,fx+.45,12.13+i*.25,z0+z)}
+ sign('🔒 BÓVEDA ACORAZADA','#111','#ffc107',3.4,.55,fx+.46,15.72,z0+14,Math.PI/2);
+ // teclado y luz de estado
+ box(.12,.9,.6,0x212121,fx+.08,13.3,z0+10.8);for(let a=0;a<3;a++)for(let b=0;b<3;b++)box(.04,.1,.1,0xcfd8dc,fx+.16,13+b*.17,z0+10.63+a*.17);
+ box(.06,.12,.35,0xff1744,fx+.16,13.65,z0+10.8);
+ // hoja redonda (pivota en su borde inferior al explotar)
+ const door=new THREE.Group();door.position.set(fx+.04,12,z0+14);root.add(door);
+ const disc=(r,t,col,x)=>{const m=cyl(r,t,col,x,2,0,door,40);m.rotation.z=Math.PI/2;return m};
+ disc(1.97,.06,0x37474f,0);disc(1.72,.04,0x90a4ae,.05);disc(1.3,.03,0x607d8b,.08);disc(1.22,.03,0xb0bec5,.1);
+ const ring=(r,t,col,x,p)=>{const m=add(new THREE.TorusGeometry(r,t,8,40),M(col),x,p===door?2:0,0,p);m.rotation.y=Math.PI/2;return m};
+ ring(1.86,.1,0x263238,.08,door);ring(1.45,.05,0xeceff1,.09,door);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6,b=cyl(.11,.14,0xeceff1,.11,2+Math.sin(a)*1.63,Math.cos(a)*1.63,door,8);b.rotation.z=Math.PI/2}
+ const wheel=new THREE.Group();wheel.position.set(.24,2,0);door.add(wheel);
+ ring(.72,.07,0xffca28,0,wheel);
+ for(let i=0;i<3;i++){const s=box(.08,.09,1.5,0xffca28,0,0,0,wheel);s.rotation.x=i*Math.PI/3}
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;add(new THREE.SphereGeometry(.12,8,6),M(0xffe082),0,Math.sin(a)*.78,Math.cos(a)*.78,wheel)}
+ const hub=cyl(.22,.22,0x455a64,.02,0,0,wheel);hub.rotation.z=Math.PI/2;
+ for(const y of [1.1,2.9]){box(.2,.45,.5,0x263238,.08,y,-1.85,door)}
+ // lingotes de oro dentro de la bóveda
+ for(const v of [11,16.5])for(let r=0;r<3;r++)for(let i=0;i<4-r;i++)box(.7,.22,.4,(i+r)%2?0xffc107:0xffd54f,x0+36.2,12.12+r*.23,z0+v-.7+i*.45+r*.22);
+ scene.add(root);
+ return {ws,root,door,wheel,lasers,beacons,fall:0,t:0};
+}
+function bvStep(dt){
+ const ws=window.bbWarship;
+ if(BV&&BV.ws!==ws){scene.remove(BV.root);BV=null}
+ if(!ws||!CITY||!started){if(BV)BV.root.visible=false;return}
+ const near=Math.hypot(pl.x-ws.cx,pl.z-ws.cz)<130;
+ if(!near){if(BV)BV.root.visible=false;return}
+ if(!BV)BV=bvBuild(ws);
+ BV.root.visible=true;BV.t+=dt;
+ for(const b of BV.beacons)b.rotation.y+=dt*4;
+ const d=ws.vDoor[0],open=!get(d[0],d[1],d[2]);
+ BV.fall=open?Math.min(1,BV.fall+dt*(.3+BV.fall*3)):0;
+ BV.door.rotation.z=-BV.fall*(Math.PI/2-.02);
+ if(!open)BV.wheel.rotation.x+=dt*.35;
+ for(const l of BV.lasers){
+  const lit=!open&&(BV.t+l.off)%3.8<2.2;l.g.visible=lit;
+  if(lit&&!dead&&MS.war&&MS.st==='go7'&&!W6.spotted&&(W6.stage==='stealth'||W6.stage==='vault')&&Math.abs(pl.x-l.x)<.35&&pl.y<12.35&&pl.z>ws.z0+6&&pl.z<ws.z0+22){
+   W6.spotted=true;for(const g of W6.guards)g.act=true;ting();toast('🚨 ¡Tocaste un láser! ¡ALARMA EN EL BUQUE!');
+  }
+ }
+}
+/* sin peatones en el crucero ni en el buque militar */
+window.bbOnShip=(x,z)=>{const inside=(s,L,A)=>!!s&&x>=s.x0-3&&x<=s.x0+L+3&&z>=s.z0-3&&z<=s.z0+A+3;
+ return CITY&&(inside(window.bbShip,120,26)||inside(window.bbWarship,125,28))};
+function noPeds(){
+ for(let i=SHP.length-1;i>=0;i--){const o=SHP[i];
+  if(o.ped&&(!o.mis||o.fm)&&!o.cop&&!o.story&&!o.remote&&!o.gang&&!o.mech&&window.bbOnShip(o.x,o.z))delSheep(i)}
+}
+const bvG0=window.gtaStep;window.gtaStep=dt=>{const r=bvG0(dt);try{bvStep(dt);noPeds()}catch(e){console.error('boveda',e)}return r};
 })();
 
 /* ===== Basureros: medianos y grandes en calles y callejones; entra, escóndete de la policía y sal ===== */
@@ -10199,6 +10314,9 @@ window.bbAirClear=keep=>{
  for(const c of PLN.splice(0)){if(car===c)car=null;scene.remove(c.g)}
  for(const c of WRK.splice(0))scene.remove(c.g);for(const t of TOW.splice(0)){scene.remove(t.m);if(t.w)scene.remove(t.w.g)}
  for(const o of HEL.splice(0))scene.remove(o.g);for(const o of BAN.splice(0))scene.remove(o.g);for(const o of HW.splice(0))scene.remove(o.g)};
+window.bbWarHeli=ws=>{
+ if(PLN.some(c=>c.heli&&!c.dead&&Math.hypot(c.x-ws.cx,c.z-ws.cz)<120))return;
+ const c=mkPlane({x:ws.pad[0],z:ws.pad[1],fx:-1,fz:0},1);PLN.push(c)};
 const nearPlane=()=>PLN.find(c=>!c.dead&&!c.glide&&Math.hypot(pl.x-c.x,pl.z-c.z)<5&&Math.abs(pl.y-c.cy)<3.2);
 window.bbParked=()=>PLN.filter(c=>c.used&&!c.dead&&c!==car&&c.g).slice(0,3).map(c=>{const u=c.g.userData;return {n:u.name,k:u.col||0xcccccc,L:c.L,W:c.Wd,x:+c.x.toFixed(2),z:+c.z.toFixed(2),h:+c.h.toFixed(3),y:+(c.cy||12).toFixed(2)}});
 window.bbPlaneUse=()=>{
@@ -10265,7 +10383,9 @@ function spinRotors(c,dt,on_){
  if(c.heli){const m=c.m;if(m){m.rot.rotation.y+=dt*(on_?42:0);m.tr.rotation.x+=dt*(on_?52:0)}}
  else if(c.g.userData.prop)c.g.userData.prop.rotation.z+=dt*(on_?45+Math.abs(c.s)*.5:0)}
 /* ---------- daño, destrucción y grúa ---------- */
+const warSafe=c=>!!(c.heli&&window.bbWarOn&&window.bbWarOn());
 function planeDie(c,why){
+  if(why==='misil'&&warSafe(c)&&!window.bbFoe)return;
  if(c.dead)return;c.dead=true;c.hp=0;const wasCar=car===c,spd=Math.abs(c.s);
  boomFx(c.x,c.cy+1,c.z,1);darken(c.g);c.vy=Math.min(c.vy,0);c.fall=why==='suelo'||why==='choque'?0:1;c.landed=false;c.burn=0;c.sp=(Math.random()<.5?-1:1)*2;
  if(wasCar){car=null;pl.x=c.x;pl.z=c.z;pl.y=c.cy+1.2;pl.vx=pl.vy=pl.vz=0;
@@ -10274,7 +10394,7 @@ function planeDie(c,why){
   if(gameMode==='survival')applyDamage(Math.min(20,Math.round(8+spd*.3)),'avion');else hurtFx(Math.min(10,3+spd*.2));
   toast(why==='misil'?'💥 ¡Derribaron tu avión!':'💥 ¡Tu avión se estrelló!')}
  WRK.push(c);const i=PLN.indexOf(c);if(i>=0)PLN.splice(i,1);c.t=0}
-function hurtPlane(c,d){if(c.dead)return;c.hp-=d;if(c.hp<=0)planeDie(c,'misil')}
+function hurtPlane(c,d){if(c.dead||(warSafe(c)&&!window.bbFoe))return;c.hp-=d;if(c.hp<=0)planeDie(c,'misil')}
 function wreckStep(dt){
  for(let i=WRK.length-1;i>=0;i--){const c=WRK[i];c.t+=dt;
   if(!c.landed){c.vy-=24*dt;c.cy+=c.vy*dt;c.x+=c.dx*c.s*dt;c.z+=c.dz*c.s*dt;c.s*=1-dt*.3;c.h+=c.sp*dt;c.g.rotation.set(c.pt+c.t*.6,c.h,c.rl+c.t*c.sp*.5);
@@ -10412,7 +10532,7 @@ function step(dt){
  if(!CITY||!started||!window.bbRig)return;
  const act=!dead;healAir(dt);
  if(dead&&!PD){PD=true;
-  for(let i=PLN.length-1;i>=0;i--){const c=PLN[i];if(c.used||c.cy>YG+.5||c.glide){scene.remove(c.g);PLN.splice(i,1)}}
+  for(let i=PLN.length-1;i>=0;i--){const c=PLN[i];if(window.bbWarKeepHeli&&window.bbWarKeepHeli(c))continue;if(c.used||c.cy>YG+.5||c.glide){scene.remove(c.g);PLN.splice(i,1)}}
   for(const w of WRK.splice(0))scene.remove(w.g);for(const t of TOW.splice(0))scene.remove(t.m);
   const have=new Set(PLN.map(c=>c.spot.x+','+c.spot.z));
   AIRF.forEach(a=>a.spots.forEach((s,i)=>{if(!have.has(s.join(',')))PLN.push(mkPlane({x:s[0],z:s[1],fx:a.fx,fz:a.fz},i))}))}
@@ -11060,7 +11180,7 @@ window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('C-4',e)}
 })();
 
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 17 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 18 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
