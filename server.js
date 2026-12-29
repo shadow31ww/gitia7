@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('ok · servidor v4 (apariencia, helicóptero compartido, C-4)');
+    res.end('ok · servidor v5 (apariencia, helicóptero compartido, C-4, tanques)');
     return;
   }
   if (url === '/' || url === '/index.html') {
@@ -159,7 +159,7 @@ wss.on('connection', (ws) => {
       }
       if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
-      send(ws, { t: 'welcome', v: 4, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
+      send(ws, { t: 'welcome', v: 5, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
       broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col, lk: me.lk } }, me.id);
       return;
     }
@@ -180,6 +180,7 @@ wss.on('connection', (ws) => {
           n: String(c.n || 'sedán').slice(0, 20), k: num(c.k, 0, 0xffffff),
           L: num(c.L, 1, 20, 4), W: num(c.W, 1, 6, 2), p: c.p ? 1 : 0,
           x: num(c.x, -1e5, 1e5), z: num(c.z, -1e5, 1e5), h: num(c.h, -20, 20), y: num(c.y, -100, 500, 12),
+          tu: num(c.tu, -7, 7), gp: num(c.gp, -1, 1), // torreta y cañón del tanque
         };
       }
       if (m.ph && typeof m.ph === 'object') {
