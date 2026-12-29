@@ -269,6 +269,13 @@ wss.on('connection', (ws) => {
       } else if (k === 'gx') {
         const p = v3(m.p);
         if (p) out = { t: 'ev', id: me.id, k, p };
+      } else if (k === 'tk') {
+        // tanque: árbol derribado (t), auto aplastado (c) o peatón aplastado (p)
+        const p = v3(m.p), s = m.s === 't' || m.s === 'c' || m.s === 'p' ? m.s : null;
+        if (p && s) {
+          const d = Array.isArray(m.d) ? m.d : [0, 1];
+          out = { t: 'ev', id: me.id, k, s, p, d: [num(d[0], -1.01, 1.01), num(d[1], -1.01, 1.01)], n: String(m.n || '').slice(0, 20), c: num(m.c, 0, 0xffffff), L: num(m.L, 1, 20, 4), W: num(m.W, 1, 6, 2), h: num(m.h, -20, 20) };
+        }
       } else if (k === 'bm') {
         const p = v3(m.p);
         if (p) out = { t: 'ev', id: me.id, k, p };
