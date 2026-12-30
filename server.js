@@ -2,6 +2,7 @@
  * - Sirve el juego (index.html) y un WebSocket en /ws
  * - Salas con código y contraseña opcional; hasta 8 jugadores por sala
  * - Reenvía posiciones, chat y cambios de bloques; guarda los cambios de la sala para quien entra tarde
+ * - v6: reenvía las armas dimensionales (tridente, pollo, abuelas), el tsunami, los NPC compartidos y el tipo de arma (tr)
  */
 const http = require('http');
 const fs = require('fs');
@@ -27,7 +28,7 @@ const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('ok · servidor v5 (apariencia, helicóptero compartido, C-4, tanques)');
+    res.end('ok · servidor v6 (apariencia, helicóptero compartido, C-4, tanques, armas dimensionales, tsunami, NPC compartidos)');
     return;
   }
   if (url === '/' || url === '/index.html') {
@@ -38,8 +39,10 @@ const server = http.createServer((req, res) => {
     res.end(gz ? htmlGz : html);
     return;
   }
-  /* música del baile (y otros .mp3 junto al HTML), con soporte de rangos para que el navegador pueda reproducir y buscar */
-  if (/^\/[\w.\-]+\.mp3$/i.test(url)) {
+  /* música del baile y sonidos (.mp3, .ogg, .wav, .m4a, .webm junto al HTML), con soporte de rangos para que el navegador pueda reproducir y buscar */
+  const AUDIO = { mp3: 'audio/mpeg', mpeg: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', webm: 'audio/webm' };
+  const am = /^\/[\w.\-]+\.(mp3|mpeg|ogg|wav|m4a|webm)$/i.exec(url);
+  if (am) {
     const f = path.join(__dirname, url.slice(1));
     fs.stat(f, (err, st) => {
       if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('No encontrado'); return; }
@@ -51,7 +54,7 @@ const server = http.createServer((req, res) => {
         if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': 'bytes */' + st.size }); res.end(); return; }
         code = 206;
       }
-      const head = { 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'public, max-age=86400' };
+      const head = { 'Content-Type': AUDIO[am[1].toLowerCase()] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'public, max-age=86400' };
       if (code === 206) head['Content-Range'] = 'bytes ' + start + '-' + end + '/' + st.size;
       res.writeHead(code, head);
       fs.createReadStream(f, { start, end }).pipe(res);
@@ -62,7 +65,7 @@ const server = http.createServer((req, res) => {
   res.end('No encontrado');
 });
 
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 32 * 1024 });
 
 /** rooms: code -> { code, seed, salt, pwHash, players: Map(id -> player), edits: Map, nextId, killTimer } */
 const rooms = new Map();
@@ -76,6 +79,36 @@ const cleanLook = (k) => {
   return { h: i(k.h, 0, 7), c: i(k.c, 0, 0xffffff), b: i(k.b, 0, 4), s: i(k.s, 0, 99), p: i(k.p, 0, 99), z: i(k.z, 0, 99), t: i(k.t, 0, 99) };
 };
 const num = (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+
+/* limpia cualquier valor de un evento: solo números, textos cortos, listas y objetos pequeños */
+const cleanVal = (v, d = 0) => {
+  if (typeof v === 'number') return isFinite(v) ? Math.max(-1e6, Math.min(1e6, v)) : 0;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  if (typeof v === 'string') return v.replace(/[\u0000-\u001f<>&]/g, '').slice(0, 24);
+  if (Array.isArray(v) && d < 3) return v.slice(0, 200).map((x) => cleanVal(x, d + 1));
+  if (v && typeof v === 'object' && d < 2) {
+    const o = {};
+    let n = 0;
+    for (const k of Object.keys(v)) {
+      if (++n > 16) break;
+      if (!/^[A-Za-z0-9]{1,6}$/.test(k)) continue;
+      o[k] = cleanVal(v[k], d + 1);
+    }
+    return o;
+  }
+  return 0;
+};
+const cleanEv = (m) => {
+  const o = {};
+  let n = 0;
+  for (const k of Object.keys(m)) {
+    if (k === 't' || k === 'k' || k === 'id') continue;
+    if (!/^[A-Za-z0-9]{1,6}$/.test(k)) continue;
+    if (++n > 24) break;
+    o[k] = cleanVal(m[k], 0);
+  }
+  return o;
+};
 
 function send(ws, obj) {
   if (ws.readyState === 1) ws.send(JSON.stringify(obj));
@@ -100,11 +133,11 @@ wss.on('connection', (ws) => {
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
   let me = null, room = null;
-  let bucket = 80, last = Date.now();
+  let bucket = 160, last = Date.now();
 
   ws.on('message', (raw) => {
     const now = Date.now();
-    bucket = Math.min(80, bucket + (now - last) / 12);
+    bucket = Math.min(160, bucket + (now - last) / 8);
     last = now;
     if (--bucket < 0) return; // límite de mensajes por segundo
     let m;
@@ -159,7 +192,7 @@ wss.on('connection', (ws) => {
       }
       if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
-      send(ws, { t: 'welcome', v: 5, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
+      send(ws, { t: 'welcome', v: 6, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
       broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col, lk: me.lk } }, me.id);
       return;
     }
@@ -173,6 +206,7 @@ wss.on('connection', (ws) => {
         x: num(m.x, -1e5, 1e5), y: num(m.y, -100, 500), z: num(m.z, -1e5, 1e5),
         f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
         g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, fl: (m.fl | 0) & 65535, dk: (m.dk | 0) & 15, rx: num(m.rx, -7, 7), rz: num(m.rz, -7, 7), bd: Math.max(0, Math.min(65535, m.bd | 0)), c: 0,
+        tr: Math.max(0, Math.min(7, m.tr | 0)), // arma dimensional en mano: 1 tridente, 2 pollo, 3 abuela
       };
       const c = m.c;
       if (c && typeof c === 'object') {
@@ -279,6 +313,15 @@ wss.on('connection', (ws) => {
       } else if (k === 'bm') {
         const p = v3(m.p);
         if (p) out = { t: 'ev', id: me.id, k, p };
+      } else if (k === 'tri' || k === 'tsu') {
+        // armas dimensionales (tridente, pollo, abuelas) y tsunami: se reenvían los campos limpios
+        out = Object.assign({ t: 'ev', id: me.id, k }, cleanEv(m));
+      } else if (k === 'np') {
+        // NPC y tráfico compartidos: solo los manda el anfitrión de la sala
+        if (me.id !== room.ownerId) return;
+        const ps = Array.isArray(m.ps) ? m.ps.slice(0, 60).map((a) => cleanVal(a, 1)) : [];
+        const cs = Array.isArray(m.cs) ? m.cs.slice(0, 40).map((a) => cleanVal(a, 1)) : [];
+        out = { t: 'ev', id: me.id, k, ps, cs };
       }
       if (out) broadcast(room, out, me.id);
     } else if (m.t === 'chat') {
