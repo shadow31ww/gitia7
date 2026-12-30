@@ -2,6 +2,7 @@
  * - Sirve el juego (index.html) y un WebSocket en /ws
  * - Salas con código y contraseña opcional; hasta 8 jugadores por sala
  * - Reenvía posiciones, chat y cambios de bloques; guarda los cambios de la sala para quien entra tarde
+ * - v7: reenvía la comida que llevan en la mano y la animación de comer (fd, pk, pb)
  * - v6: reenvía las armas dimensionales (tridente, pollo, abuelas), el tsunami, los NPC compartidos y el tipo de arma (tr)
  */
 const http = require('http');
@@ -18,7 +19,7 @@ const MAX_EDITS = 60000;
 const FILE = path.join(__dirname, 'index.html');
 
 /* Versión del servidor: súbela cada vez que cambies este archivo; el juego la compara y avisa en rojo si el servidor está desactualizado */
-const SERVER_V = 6;
+const SERVER_V = 7;
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 let html = null, htmlGz = null, buildStamp = '';
 function loadHtml() {
@@ -214,6 +215,8 @@ wss.on('connection', (ws) => {
         f: num(m.f, -20, 20), sp: num(m.sp, 0, 100),
         g: Math.max(0, Math.min(9, m.g | 0)), a: m.a ? 1 : 0, s: m.s ? 1 : 0, dn: m.dn ? 1 : 0, ps: m.ps ? 1 : 0, fl: (m.fl | 0) & 65535, dk: (m.dk | 0) & 15, rx: num(m.rx, -7, 7), rz: num(m.rz, -7, 7), bd: Math.max(0, Math.min(65535, m.bd | 0)), c: 0,
         tr: Math.max(0, Math.min(7, m.tr | 0)), // arma dimensional en mano: 1 tridente, 2 pollo, 3 abuela
+        fd: Math.max(0, Math.min(1023, m.fd | 0)), // comida de la rueda que lleva en la mano (id)
+        pk: Math.max(0, Math.min(15, m.pk | 0)), pb: Math.max(0, Math.min(15, m.pb | 0)), // comiendo en pupusería/café: tipo y número de mordidas
       };
       const c = m.c;
       if (c && typeof c === 'object') {
