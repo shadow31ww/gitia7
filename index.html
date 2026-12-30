@@ -12674,7 +12674,14 @@ window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('C-4',e)}
 })();
 
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const d=document.createElement('div');d.textContent='Bloquelandia · versión 18 (28 dic) · multijugador v4';d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);window.bbVersion=4})();
+(()=>{const GAME_VER=19,GAME_DATE='30 dic',SRV_NEED=6,STAMP='__BUILD__';
+ const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);
+ const base='Bloquelandia · versión '+GAME_VER+' ('+GAME_DATE+') · multijugador v'+SRV_NEED+(STAMP.charAt(0)==='_'?'':' · publicado '+STAMP);
+ const upd=()=>{const on=!!(window.bbMpOn&&window.bbMpOn()),sv=on?(window.bbSrvV|0):0;if(!on)window.bbSrvV=0;
+  if(on&&sv&&sv>=SRV_NEED){d.textContent=base+' · servidor v'+sv+' ✓';d.style.color='#b9f6ca';d.style.opacity='.8'}
+  else if(on&&sv){d.textContent=base+' · ⚠ servidor v'+sv+' DESACTUALIZADO (necesita v'+SRV_NEED+')';d.style.color='#ff8a80';d.style.opacity='1'}
+  else{d.textContent=base;d.style.color='#fff';d.style.opacity='.55'}};
+ upd();setInterval(upd,1000);window.bbVersion=SRV_NEED})();
 /* ===================== L: sin estrellas de búsqueda (en multijugador, para toda la sala; solo el creador) ===================== */
 (()=>{
 window.bbNoStars=false;let badge=null;
@@ -13083,7 +13090,7 @@ function connect(create){
  ws.onclose=()=>{clearTimeout(tm);if(MP.ws===ws){if(MP.entered||MP.on){leave('🌐 Conexión perdida: sigues jugando solo')}else if(!ok)status(st.textContent||'Conexión cerrada',true)}};
  ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
   if(m.t==='err'){ok=false;clearTimeout(tm);status(m.m||'Error',true);try{ws.close()}catch(e){}return}
-  if(m.t==='welcome'){ok=true;clearTimeout(tm);MP.id=m.id;MP.room=m.room;MP.owner=m.owner||0;MP.tod=m.tod||null;MP.oldSrv=!m.owner;MP.srvV=m.v|0;window.bbNoStars=!!m.ns;MP.on=true;try{if((m.v|0)<4)setTimeout(()=>toast('⚠️ Este servidor está desactualizado: sube server.js a GitHub y redespliega en Render, luego crea una sala nueva'),2500)}catch(e){}MP.rem.clear();for(const p of m.players)addRemote(p);MP.pend=(m.edits||[]).slice();startWorld(m.seed);return}
+  if(m.t==='welcome'){ok=true;clearTimeout(tm);MP.id=m.id;MP.room=m.room;MP.owner=m.owner||0;MP.tod=m.tod||null;MP.oldSrv=!m.owner;MP.srvV=m.v|0;window.bbSrvV=MP.srvV;window.bbNoStars=!!m.ns;MP.on=true;try{if((m.v|0)<4)setTimeout(()=>toast('⚠️ Este servidor está desactualizado: sube server.js a GitHub y redespliega en Render, luego crea una sala nueva'),2500)}catch(e){}MP.rem.clear();for(const p of m.players)addRemote(p);MP.pend=(m.edits||[]).slice();startWorld(m.seed);return}
   if(!MP.on)return;
   if(m.t==='join'){addRemote(m.p);toast('🌐 '+String(m.p.name).slice(0,16)+' entró a la sala')}
   else if(m.t==='leave'){const r=MP.rem.get(m.id);if(r)toast('🌐 '+r.name+' salió');delRemote(m.id)}
