@@ -17,9 +17,16 @@ const MAX_ROOMS = 200;
 const MAX_EDITS = 60000;
 const FILE = path.join(__dirname, 'index.html');
 
-let html = null, htmlGz = null;
+/* Versión del servidor: súbela cada vez que cambies este archivo; el juego la compara y avisa en rojo si el servidor está desactualizado */
+const SERVER_V = 6;
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+let html = null, htmlGz = null, buildStamp = '';
 function loadHtml() {
-  html = fs.readFileSync(FILE);
+  /* __BUILD__ se reemplaza solo por la fecha y hora (UTC) en que se publicó este index.html: así la etiqueta cambia sola en cada versión nueva */
+  const t = fs.statSync(FILE).mtime;
+  const p2 = (n) => String(n).padStart(2, '0');
+  buildStamp = t.getUTCDate() + ' ' + MESES[t.getUTCMonth()] + ' ' + p2(t.getUTCHours()) + ':' + p2(t.getUTCMinutes()) + ' UTC';
+  html = Buffer.from(fs.readFileSync(FILE, 'utf8').split('__BUILD__').join(buildStamp), 'utf8');
   htmlGz = zlib.gzipSync(html, { level: 9 });
 }
 loadHtml();
@@ -28,7 +35,7 @@ const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('ok · servidor v6 (apariencia, helicóptero compartido, C-4, tanques, armas dimensionales, tsunami, NPC compartidos)');
+    res.end('ok · servidor v' + SERVER_V + ' · index.html publicado ' + buildStamp + ' (apariencia, helicóptero compartido, C-4, tanques, armas dimensionales, tsunami, NPC compartidos)');
     return;
   }
   if (url === '/' || url === '/index.html') {
@@ -192,7 +199,7 @@ wss.on('connection', (ws) => {
       }
       if (!r.players.size || !r.players.has(r.ownerId)) r.ownerId = me.id; // el creador (o el primero que queda) manda
       r.players.set(me.id, me);
-      send(ws, { t: 'welcome', v: 6, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
+      send(ws, { t: 'welcome', v: SERVER_V, id: me.id, room: r.code, seed: r.seed, players: others, edits, owner: r.ownerId, tod: r.tod, ns: r.ns ? 1 : 0 });
       broadcast(r, { t: 'join', p: { id: me.id, name: me.name, col: me.col, lk: me.lk } }, me.id);
       return;
     }
