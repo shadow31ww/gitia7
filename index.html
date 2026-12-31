@@ -10553,7 +10553,7 @@ rkBoom=function(x,y,z){const r=rb0.call(this,x,y,z);
  try{for(const t of targets(null)){const d=Math.hypot(t.x-x,t.y-y,t.z-z);if(d<RK_R+3)dmgTarget(t,300)}
   const c=car;if(c&&c.plane&&!c.dead){const d=Math.hypot(c.x-x,c.cy+1-y,c.z-z);if(d<RK_R)hurtPlane(c,Math.round(60*(1-d/RK_R))+10)}}catch(e){console.error('aire',e)}
  return r};
-/* H (solo el anfitrión en multijugador): aparece un helicóptero nuevo cerca si no hay ninguno a menos de 250 bloques */
+/* H (cualquier jugador): aparece un helicóptero nuevo cerca si no hay ninguno a menos de 250 bloques */
 let HN_T=0;
 function heliNear(auto){
  if(!CITY||!started||dead)return false;
@@ -10571,7 +10571,7 @@ function heliNear(auto){
  const c=mkPlane({x:sx,z:sz,fx:Math.sin(pl.yaw),fz:Math.cos(pl.yaw)},1+2*((Math.random()*4)|0));
  c.hn=1;c.cy=gndY(sx,sz);c.g.position.set(c.x,c.cy+offY(c),c.z);PLN.push(c);
  toast('🚁 Te dejaron un helicóptero nuevo cerca · acércate y pulsa E');return true}
-addEventListener('keydown',e=>{if(e.code!=='KeyH'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!CITY||!started||!$('start').hidden)return;if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede pedir un helicóptero con H');return}try{heliNear(false)}catch(x){console.error(x)}});
+addEventListener('keydown',e=>{if(e.code!=='KeyH'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!CITY||!started||!$('start').hidden)return;try{heliNear(false)}catch(x){console.error(x)}});
 /* ---------- helicópteros ---------- */
 const HP=[[0xff7043,0x37474f],[0x1e88e5,0xfdd835],[0x43a047,0xffffff],[0x8e24aa,0xffeb3b],[0x212121,0xe53935],[0xf4f4f4,0x1565c0]];
 function mkHel(kind,x,y,z,yaw){
@@ -10968,12 +10968,13 @@ function tankSpawn(){
  if(sx===null){sx=pl.x+8;sz=pl.z}
  const h=Math.atan2(-Math.sin(pl.yaw),-Math.cos(pl.yaw)),c=mkTank(sx,sz,h,null,true);c.tk=1;
  toast('🪖 Llegó un tanque blindado cerca · acércate y pulsa E');return true}
-addEventListener('keydown',e=>{if(e.code!=='KeyT'||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!CITY||!started||!$('start').hidden)return;
- if(window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner())){toast('Solo el anfitrión puede pedir un tanque con T');return}
+/* T (anfitrión) o K (cualquier jugador): pedir un tanque; en multijugador T abre el chat a los invitados */
+addEventListener('keydown',e=>{if((e.code!=='KeyT'&&e.code!=='KeyK')||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;if(e.target&&/INPUT|TEXTAREA/.test(e.target.tagName))return;if(!CITY||!started||!$('start').hidden)return;
+ if(e.code==='KeyT'&&window.bbMpOn&&window.bbMpOn()&&!(window.bbMpOwner&&window.bbMpOwner()))return;
  try{tankSpawn()}catch(x){console.error(x)}});
 
 /* ---------- subirse a un vehículo estacionado de otro jugador (tanque, helicóptero, avioneta) ---------- */
-{const pu1=window.bbPlaneUse,TKN={wait:0,t:0};
+{const pu1=window.bbPlaneUse,TKN={wait:0,t:-1e9};
  const mpOk=()=>!!(window.bbMpActive&&window.bbMpActive()&&window.bbMpSend);
  window.bbPlaneUse=()=>{
   if(pu1&&pu1())return true;
@@ -13012,7 +13013,7 @@ window.gtaStep=dt=>{const r=g0(dt);try{step(dt)}catch(e){console.error('C-4',e)}
 
 
 /* ===================== Etiqueta de versión (para saber qué archivo estás usando) ===================== */
-(()=>{const GAME_VER=23,GAME_DATE='30 dic',SRV_NEED=7,STAMP='__BUILD__';
+(()=>{const GAME_VER=24,GAME_DATE='30 dic',SRV_NEED=7,STAMP='__BUILD__';
  const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:6px;z-index:2147483000;font:700 11px system-ui;color:#fff;opacity:.55;text-shadow:0 1px 2px #000;pointer-events:none';document.body.append(d);
  const base='Bloquelandia · versión '+GAME_VER+' ('+GAME_DATE+') · multijugador v'+SRV_NEED+(STAMP.charAt(0)==='_'?'':' · publicado '+STAMP);
  const upd=()=>{const on=!!(window.bbMpOn&&window.bbMpOn()),sv=on?(window.bbSrvV|0):0;if(!on)window.bbSrvV=0;
